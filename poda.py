@@ -198,12 +198,13 @@ def _so_texto(k: str) -> str | None:
     return k.replace("model.language_model.", "model.", 1)
 
 
-def cortar(origem: str, escolha: dict, saida: Path, manter_mtp: bool = False, so_texto: bool = True, log=print) -> dict:
+def cortar(origem: str, escolha: dict, saida: Path, manter_mtp: bool = False, so_texto: bool = False, log=print) -> dict:
     """Escreve o modelo podado (lendo e gravando um tensor de cada vez).
 
+    Por padrão o modelo podado fica no MESMO formato do original (mesma arquitetura e nomes de tensor; só os tamanhos
+    mudam), para abrir em qualquer motor que abre o original (vLLM, llama.cpp...).
     so_texto: num checkpoint multimodal (texto + visão), joga fora a visão e salva um modelo só de texto
-    (ex.: Qwen3_5MoeForConditionalGeneration → Qwen3_5MoeForCausalLM) — mais simples de carregar, treinar e
-    converter, e a matemática não usa a visão."""
+    (ex.: Qwen3_5MoeForConditionalGeneration → Qwen3_5MoeForCausalLM)."""
     saida = Path(saida)
     if saida.exists():
         shutil.rmtree(saida)
@@ -329,6 +330,7 @@ def main(argv=None):
     a2.add_argument("--especialistas", type=int, required=True, help="quantos ficam em cada camada")
     a2.add_argument("--neuronios", type=int, default=None, help="quantos neurônios ficam em cada especialista")
     a2.add_argument("--manter-mtp", action="store_true")
+    a2.add_argument("--so-texto", action="store_true", help="joga fora a visão (modelo só de texto)")
     a2.add_argument("--saida", required=True)
     a = ap.parse_args(argv)
     if a.cmd == "medir":
@@ -339,7 +341,8 @@ def main(argv=None):
         print(resumo_medida(r))
     else:
         med = torch.load(a.medida, weights_only=False)
-        print(json.dumps(cortar(a.modelo, escolher(med, a.especialistas, a.neuronios), Path(a.saida)), indent=1))
+        print(json.dumps(cortar(a.modelo, escolher(med, a.especialistas, a.neuronios), Path(a.saida),
+                                manter_mtp=a.manter_mtp, so_texto=a.so_texto), indent=1))
 
 
 if __name__ == "__main__":

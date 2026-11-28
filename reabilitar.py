@@ -42,6 +42,36 @@ def rapido(m):
     return m
 
 
+def carregar_modelo(pasta, dtype):
+    """Abre no mesmo formato em que está (multimodal ou só texto)."""
+    from transformers import AutoModelForCausalLM, AutoModelForImageTextToText
+    cfg = json.loads((Path(pasta) / "config.json").read_text(encoding="utf-8")) if (Path(pasta) / "config.json").exists() else {}
+    if any("ConditionalGeneration" in a for a in cfg.get("architectures", [])):
+        return AutoModelForImageTextToText.from_pretrained(pasta, dtype=dtype)
+    return AutoModelForCausalLM.from_pretrained(pasta, dtype=dtype)
+
+
+def salvar_como_original(modelo, origem: Path, saida: Path):
+    """Grava os pesos com os nomes que o modelo usa na memória — que são os do checkpoint oficial (especialistas
+    juntos em tensores 3D) — em vez do save_pretrained, que no transformers 5 separa cada especialista. Assim o
+    modelo reabilitado abre em qualquer motor que abre o original. Config, tokenizador etc. vêm da origem."""
+    from fusao import Escritor
+    saida = Path(saida)
+    if saida.exists():
+        shutil.rmtree(saida)
+    W = Escritor(saida)
+    vistos = set()
+    for k, t in modelo.state_dict().items():
+        if t.data_ptr() in vistos and k == "lm_head.weight":
+            continue                                          # pesos amarrados: grava uma vez só
+        vistos.add(t.data_ptr())
+        W.add(k, t.detach().to("cpu").contiguous())
+    W.fechar()
+    for f in Path(origem).iterdir():
+        if f.is_file() and not f.name.endswith(".safetensors") and f.name != "model.safetensors.index.json":
+            shutil.copy2(f, saida / f.name)
+
+
 def carregar_exemplos(solucoes: Path, notas: Path | None, tok, max_tok: int) -> list[dict]:
     regs = [json.loads(l) for l in Path(solucoes).read_text(encoding="utf-8").split("\n") if l.strip()]
     tabela = {}
@@ -96,7 +126,7 @@ def reabilitar(modelo: str, solucoes: Path, saida: Path, notas: Path | None = No
                acumular: int = 8, lr: float = 1e-4, rank: int = 16, alfa: float = 0.5, max_tok: int = 8192,
                especialistas: bool = False, dispositivo: str | None = None, dtype=None, log=print) -> dict:
     from peft import LoraConfig, get_peft_model
-    from transformers import AutoModelForCausalLM, AutoTokenizer
+    from transformers import AutoTokenizer
     dev = dispositivo or ("cuda" if torch.cuda.is_available() else "cpu")
     dt = dtype or (torch.bfloat16 if dev == "cuda" else torch.float32)
     tok = AutoTokenizer.from_pretrained(modelo)
@@ -109,13 +139,15 @@ def reabilitar(modelo: str, solucoes: Path, saida: Path, notas: Path | None = No
     val, treino = exs[:n_val], exs[n_val:] or exs
     log(f"  reabilitação: {len(treino)} exemplos para treinar e {n_val} para conferir; {com_notas} de {len(exs)} "
         "com as notas do professor")
-    m = rapido(AutoModelForCausalLM.from_pretrained(modelo, dtype=dt).to(dev))
+    m = rapido(carregar_modelo(modelo, dt).to(dev))
     m.config.use_cache = False
     antes = medir_perda(m, val, dev)
     log(f"  perda na conferência antes: {antes:.4f}")
     nomes = {n.split(".")[-1] for n, mod in m.named_modules() if isinstance(mod, torch.nn.Linear)}
     alvo = [a for a in LINEARES if a in nomes]
-    cfg = LoraConfig(r=rank, lora_alpha=2 * rank, lora_dropout=0.0, target_modules=alvo,
+    multimodal = any("language_model" in n for n, _ in m.named_modules())
+    alvo_mods = (r".*language_model.*\.(" + "|".join(alvo) + r")$") if multimodal else alvo   # só no texto
+    cfg = LoraConfig(r=rank, lora_alpha=2 * rank, lora_dropout=0.0, target_modules=alvo_mods,
                      target_parameters=ROTEADOR + (ESPECIALISTAS_3D if especialistas else []))
     pm = get_peft_model(m, cfg)
     pm.gradient_checkpointing_enable() if dev == "cuda" else None
@@ -168,14 +200,7 @@ def reabilitar(modelo: str, solucoes: Path, saida: Path, notas: Path | None = No
     if dif > (5e-2 if dt != torch.float32 else 1e-3):
         raise RuntimeError(f"fundir o LoRA mudou a saída (diferença relativa {dif:.2e}); não salvo")
     saida = Path(saida)
-    if saida.exists():
-        shutil.rmtree(saida)
-    final.save_pretrained(saida, safe_serialization=True)
-    tok.save_pretrained(saida)
-    origem = Path(modelo)
-    for f in ("poda.json", "chat_template.jinja", "preprocessor_config.json", "video_preprocessor_config.json"):
-        if (origem / f).exists() and not (saida / f).exists():
-            shutil.copy2(origem / f, saida / f)
+    salvar_como_original(final, Path(modelo), saida)
     info = {"modelo": str(modelo), "exemplos": len(treino), "com_notas": com_notas, "passos": passos,
             "lora_rank": rank, "alfa_professor": alfa, "perda_antes": antes, "perda_depois": melhor,
             "minutos": (time.time() - t0) / 60}

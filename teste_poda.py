@@ -169,7 +169,7 @@ med_mm.remover()
 r_mm = med_mm.resultado()
 N_mm = E - min(int((r_mm[l]["freq"] == 0).sum()) for l in r_mm)
 pmt = tmp / "multimodal_podado"
-info_mm = poda.cortar(str(pmm), poda.escolher(r_mm, N_mm), pmt, log=lambda *_: None)
+info_mm = poda.cortar(str(pmm), poda.escolher(r_mm, N_mm), pmt, so_texto=True, log=lambda *_: None)
 c_mm = json.loads((pmt / "config.json").read_text())
 assert c_mm["architectures"] == ["Qwen3_5MoeForCausalLM"] and c_mm["model_type"] == "qwen3_5_moe_text"
 assert info_mm["visao"] == "removida" and c_mm["num_experts"] == N_mm
