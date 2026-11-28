@@ -28,7 +28,18 @@ import torch
 
 LINEARES = ["q_proj", "k_proj", "v_proj", "o_proj", "in_proj_qkv", "in_proj_z", "in_proj_a", "in_proj_b", "out_proj",
             "gate_proj", "up_proj", "down_proj"]
-PARAMETROS_3D = ["mlp.experts.gate_up_proj", "mlp.experts.down_proj", "mlp.gate.weight"]
+ROTEADOR = ["mlp.gate.weight"]                                          # pequeno: sempre treina
+ESPECIALISTAS_3D = ["mlp.experts.gate_up_proj", "mlp.experts.down_proj"]  # caro em modelos grandes: opcional
+
+
+def rapido(m):
+    """Especialistas todos de uma vez (grouped_mm) em vez de um por um; mesma conta (teste em teste_poda.py)."""
+    for c in {id(m.config): m.config, id(getattr(m.config, "text_config", m.config)): getattr(m.config, "text_config", m.config)}.values():
+        try:
+            c._experts_implementation = "grouped_mm"
+        except Exception:  # noqa: BLE001
+            pass
+    return m
 
 
 def carregar_exemplos(solucoes: Path, notas: Path | None, tok, max_tok: int) -> list[dict]:
@@ -83,7 +94,7 @@ def medir_perda(m, exs: list[dict], dev) -> float:
 
 def reabilitar(modelo: str, solucoes: Path, saida: Path, notas: Path | None = None, passos: int = 1000,
                acumular: int = 8, lr: float = 1e-4, rank: int = 16, alfa: float = 0.5, max_tok: int = 8192,
-               especialistas: bool = True, dispositivo: str | None = None, dtype=None, log=print) -> dict:
+               especialistas: bool = False, dispositivo: str | None = None, dtype=None, log=print) -> dict:
     from peft import LoraConfig, get_peft_model
     from transformers import AutoModelForCausalLM, AutoTokenizer
     dev = dispositivo or ("cuda" if torch.cuda.is_available() else "cpu")
@@ -97,21 +108,21 @@ def reabilitar(modelo: str, solucoes: Path, saida: Path, notas: Path | None = No
     n_val = max(1, min(64, len(exs) // 20))
     val, treino = exs[:n_val], exs[n_val:] or exs
     log(f"  reabilitação: {len(treino)} exemplos ({com_notas} com as notas do professor), {n_val} para conferir")
-    m = AutoModelForCausalLM.from_pretrained(modelo, dtype=dt).to(dev)
+    m = rapido(AutoModelForCausalLM.from_pretrained(modelo, dtype=dt).to(dev))
     m.config.use_cache = False
     antes = medir_perda(m, val, dev)
     log(f"  perda na conferência antes: {antes:.4f}")
     nomes = {n.split(".")[-1] for n, mod in m.named_modules() if isinstance(mod, torch.nn.Linear)}
     alvo = [a for a in LINEARES if a in nomes]
     cfg = LoraConfig(r=rank, lora_alpha=2 * rank, lora_dropout=0.0, target_modules=alvo,
-                     target_parameters=PARAMETROS_3D if especialistas else None)
+                     target_parameters=ROTEADOR + (ESPECIALISTAS_3D if especialistas else []))
     pm = get_peft_model(m, cfg)
     pm.gradient_checkpointing_enable() if dev == "cuda" else None
     pm.enable_input_require_grads()
     params = [p for p in pm.parameters() if p.requires_grad]
     n_tr = sum(p.numel() for p in params)
     log(f"  treinando {n_tr / 1e6:.1f} milhões de parâmetros (LoRA r={rank}; {len(alvo)} tipos de camada"
-        + (" + especialistas e roteador" if especialistas else "") + ")")
+        + " + roteador" + (" + especialistas" if especialistas else "") + ")")
     opt = torch.optim.AdamW(params, lr=lr, weight_decay=0.0, betas=(0.9, 0.99))
     aquec = max(1, passos // 20)
     sched = torch.optim.lr_scheduler.LambdaLR(
@@ -186,10 +197,11 @@ def main(argv=None):
     ap.add_argument("--rank", type=int, default=16)
     ap.add_argument("--alfa", type=float, default=0.5, help="peso das notas do professor (0 = só o texto)")
     ap.add_argument("--max-tok", type=int, default=8192)
-    ap.add_argument("--sem-especialistas", action="store_true", help="não põe LoRA nos especialistas/roteador")
+    ap.add_argument("--especialistas", action="store_true",
+                    help="LoRA também dentro dos especialistas (memória extra grande em modelos de dezenas de bilhões)")
     a = ap.parse_args(argv)
     print(json.dumps(reabilitar(a.modelo, Path(a.solucoes), Path(a.saida), Path(a.notas) if a.notas else None,
-                                a.passos, a.acumular, a.lr, a.rank, a.alfa, a.max_tok, not a.sem_especialistas),
+                                a.passos, a.acumular, a.lr, a.rank, a.alfa, a.max_tok, a.especialistas),
                      indent=1, ensure_ascii=False))
 
 

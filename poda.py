@@ -127,6 +127,8 @@ def carregar_para_medir(nome: str, dispositivo: str | None = None, dtype=None):
         m = AutoModelForImageTextToText.from_pretrained(nome, dtype=dt, device_map=dev if dev == "cuda" else None)
     if dev != "cuda":
         m = m.to(dev)
+    from reabilitar import rapido
+    m = rapido(m)
     m.eval()
     return tok, m, cfg
 
@@ -189,15 +191,42 @@ def _cfg_texto(cfg: dict) -> dict:
     return cfg["text_config"] if "text_config" in cfg and isinstance(cfg["text_config"], dict) else cfg
 
 
-def cortar(origem: str, escolha: dict, saida: Path, manter_mtp: bool = False, log=print) -> dict:
-    """Escreve o modelo podado (lendo e gravando um tensor de cada vez)."""
+def _so_texto(k: str) -> str | None:
+    """Checkpoint multimodal → só a parte de texto (nome de um modelo CausalLM comum), ou None para descartar."""
+    if k.startswith(("model.visual.", "visual.", "model.vision_tower.", "vision_tower.")):
+        return None
+    return k.replace("model.language_model.", "model.", 1)
+
+
+def cortar(origem: str, escolha: dict, saida: Path, manter_mtp: bool = False, so_texto: bool = True, log=print) -> dict:
+    """Escreve o modelo podado (lendo e gravando um tensor de cada vez).
+
+    so_texto: num checkpoint multimodal (texto + visão), joga fora a visão e salva um modelo só de texto
+    (ex.: Qwen3_5MoeForConditionalGeneration → Qwen3_5MoeForCausalLM) — mais simples de carregar, treinar e
+    converter, e a matemática não usa a visão."""
     saida = Path(saida)
     if saida.exists():
         shutil.rmtree(saida)
     saida.mkdir(parents=True)
     pasta = pasta_do_modelo(origem)
     L = Leitor(origem)
-    W = Escritor(saida)
+    W0 = Escritor(saida)
+    multimodal = any(k.startswith("model.language_model.") for k in L.chaves())
+    tirar_visao = so_texto and multimodal
+
+    class _W:                                                # renomeia (ou descarta) ao gravar
+        @staticmethod
+        def add(k, t):
+            if tirar_visao:
+                k = _so_texto(k)
+                if k is None:
+                    return
+            W0.add(k, t)
+
+        @staticmethod
+        def fechar():
+            W0.fechar()
+    W = _W()
     t0, cortados, antes, depois = time.time(), 0, 0, 0
     for k in sorted(L.chaves()):
         if _eh_mtp(k) and not manter_mtp:
@@ -240,6 +269,15 @@ def cortar(origem: str, escolha: dict, saida: Path, manter_mtp: bool = False, lo
         if f.is_file() and not f.name.endswith(".safetensors") and f.name != "model.safetensors.index.json":
             shutil.copy2(f, saida / f.name)
     cfg = json.loads((saida / "config.json").read_text(encoding="utf-8"))
+    if tirar_visao and "text_config" in cfg:
+        txt = dict(cfg["text_config"])
+        txt["architectures"] = [a.replace("ForConditionalGeneration", "ForCausalLM") for a in cfg.get("architectures", [])]
+        for chave in ("tie_word_embeddings", "torch_dtype", "dtype", "transformers_version"):
+            if chave in cfg and chave not in txt:
+                txt[chave] = cfg[chave]
+        cfg = txt
+        for f in ("preprocessor_config.json", "video_preprocessor_config.json"):
+            (saida / f).unlink(missing_ok=True)
     tc = _cfg_texto(cfg)
     qualquer = next(iter(escolha.values()))
     n_exp = int(qualquer["especialistas"].numel())
@@ -256,7 +294,8 @@ def cortar(origem: str, escolha: dict, saida: Path, manter_mtp: bool = False, lo
     info = {"origem": origem, "especialistas_por_camada": n_exp,
             "neuronios_por_especialista": tc.get("moe_intermediate_size"),
             "tensores_cortados": cortados, "parametros_antes": antes, "parametros_depois": depois,
-            "mtp": "mantido" if manter_mtp else "removido", "minutos": (time.time() - t0) / 60}
+            "mtp": "mantido" if manter_mtp else "removido", "visao": "removida" if tirar_visao else "mantida",
+            "minutos": (time.time() - t0) / 60}
     (saida / "poda.json").write_text(json.dumps(info, indent=1, ensure_ascii=False), encoding="utf-8")
     log(f"  poda: {antes / 1e9:.2f}B → {depois / 1e9:.2f}B parâmetros ({n_exp} especialistas por camada"
         + (f", {tc['moe_intermediate_size']} neurônios cada" if qualquer['neuronios'] is not None else "") + ")")

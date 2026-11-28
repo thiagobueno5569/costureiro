@@ -92,7 +92,7 @@ assert podado > base
 
 # --- reabilitação (com as notas do professor)
 info = reabilitar.reabilitar(str(pp), tmp / "sol.jsonl", tmp / "reab", notas=tmp / "notas", passos=120, acumular=2,
-                             lr=1e-3, rank=8, alfa=0.5, max_tok=256, log=lambda *_: None)
+                             lr=1e-3, rank=8, alfa=0.5, max_tok=256, especialistas=True, log=lambda *_: None)
 assert info["com_notas"] == len(regs), info   # todas as soluções com as notas do professor (mesmo vocabulário)
 mr = AutoModelForCausalLM.from_pretrained(tmp / "reab").eval()
 reab = reabilitar.medir_perda(mr, exs[:30], "cpu")

@@ -70,6 +70,17 @@ for l in range(4):
     assert float(r["neur"][~nunca][:, :24].max()) > 0
     nao_usados.append(int(nunca.sum()))
 print("medição: especialistas nunca escolhidos e neurônios mortos têm saliência 0")
+from reabilitar import rapido
+mg = rapido(AutoModelForCausalLM.from_pretrained(pa).eval())
+assert mg.config._experts_implementation == "grouped_mm"
+med_g = poda.Medidor(mg)
+with torch.no_grad():
+    assert float((mg(input_ids=ids).logits - ref).abs().max()) < 1e-4
+med_g.remover()
+rg = med_g.resultado()
+for l in range(4):
+    assert torch.equal(rg[l]["freq"], med[l]["freq"]) and torch.allclose(rg[l]["reap"], med[l]["reap"], rtol=1e-4)
+print("medição igual com os especialistas rodando todos de uma vez (grouped_mm)")
 print(poda.resumo_medida(med))
 N = E - min(nao_usados)
 
@@ -136,3 +147,35 @@ assert json.loads((pd / "config.json").read_text())["num_experts"] == 6
 assert md.config.num_experts_per_tok == 4
 print("poda de verdade (6 de 16): abre, roda e a saída é finita")
 print("OK")
+
+# 5. checkpoint multimodal (texto + visão, como o Qwen3.6 oficial) → modelo só de texto, mesma saída
+from transformers import AutoModelForImageTextToText, Qwen3_5MoeConfig, Qwen3_5MoeForConditionalGeneration
+tc = cfg.to_dict()
+for k in ("architectures", "model_type", "transformers_version", "dtype", "torch_dtype"):
+    tc.pop(k, None)
+mmc = Qwen3_5MoeConfig(text_config=tc, vision_config=dict(depth=1, hidden_size=32, intermediate_size=64, num_heads=2,
+                                                         out_hidden_size=64, patch_size=4, spatial_merge_size=2),
+                       tie_word_embeddings=False)
+mm = Qwen3_5MoeForConditionalGeneration(mmc).eval()
+pmm = tmp / "multimodal"
+mm.save_pretrained(pmm)
+TOK.save_pretrained(pmm)
+with torch.no_grad():
+    ref_mm = mm(input_ids=ids).logits
+med_mm = poda.Medidor(mm)
+with torch.no_grad():
+    mm(input_ids=ids)
+med_mm.remover()
+r_mm = med_mm.resultado()
+N_mm = E - min(int((r_mm[l]["freq"] == 0).sum()) for l in r_mm)
+pmt = tmp / "multimodal_podado"
+info_mm = poda.cortar(str(pmm), poda.escolher(r_mm, N_mm), pmt, log=lambda *_: None)
+c_mm = json.loads((pmt / "config.json").read_text())
+assert c_mm["architectures"] == ["Qwen3_5MoeForCausalLM"] and c_mm["model_type"] == "qwen3_5_moe_text"
+assert info_mm["visao"] == "removida" and c_mm["num_experts"] == N_mm
+mt = AutoModelForCausalLM.from_pretrained(pmt).eval()
+with torch.no_grad():
+    err_mm = float((mt(input_ids=ids).logits - ref_mm).abs().max())
+print(f"multimodal → só texto, com {E - N_mm} especialistas cortados: {type(mt).__name__}, erro máximo {err_mm:.2e}")
+assert err_mm < 1e-4
+print("OK (multimodal)")
