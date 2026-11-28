@@ -217,7 +217,7 @@ def obter_conversor(log=print) -> Path:
     return script
 
 
-def para_gguf(pasta_hf: Path, arquivo: Path, tipo: str = "q8_0", log=print) -> Path:
+def para_gguf(pasta_hf: Path, arquivo: Path, tipo: str = "q8_0", log=print, extras: list[str] | None = None) -> Path:
     script = obter_conversor(log)
     for pacote in ("numpy", "yaml", "tqdm", "requests", "safetensors", "sentencepiece", "google.protobuf"):
         try:
@@ -232,6 +232,10 @@ def para_gguf(pasta_hf: Path, arquivo: Path, tipo: str = "q8_0", log=print) -> P
     arquivo = Path(arquivo).resolve()
     arquivo.parent.mkdir(parents=True, exist_ok=True)
     cmd = [sys.executable, str(script), str(pasta_hf), "--outfile", str(arquivo), "--outtype", tipo]
+    poda_json = pasta_hf / "poda.json"
+    if extras is None and poda_json.exists() and json.loads(poda_json.read_text(encoding="utf-8")).get("mtp") == "removido":
+        extras = ["--no-mtp"]                    # a poda tirou a camada MTP: o conversor não deve procurá-la
+    cmd += list(extras or [])
     log(f"  convertendo para .gguf ({tipo})...")
     p = subprocess.run(cmd, env=env, cwd=str(CONVERSOR), capture_output=True, text=True, encoding="utf-8", errors="replace")
     if p.returncode != 0 or not arquivo.exists():
