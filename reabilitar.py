@@ -107,7 +107,8 @@ def reabilitar(modelo: str, solucoes: Path, saida: Path, notas: Path | None = No
     rng.shuffle(exs)
     n_val = max(1, min(64, len(exs) // 20))
     val, treino = exs[:n_val], exs[n_val:] or exs
-    log(f"  reabilitação: {len(treino)} exemplos ({com_notas} com as notas do professor), {n_val} para conferir")
+    log(f"  reabilitação: {len(treino)} exemplos para treinar e {n_val} para conferir; {com_notas} de {len(exs)} "
+        "com as notas do professor")
     m = rapido(AutoModelForCausalLM.from_pretrained(modelo, dtype=dt).to(dev))
     m.config.use_cache = False
     antes = medir_perda(m, val, dev)

@@ -55,10 +55,11 @@ def formato_aluno(tok_aluno, enunciado: str) -> str:
 
 # ------------------------------------------------------------------------------------------------ motores
 class MotorVLLM:
-    def __init__(self, nome: str, max_len: int = 16384, gpu_mem: float = 0.90):
+    def __init__(self, nome: str, max_len: int = 16384, gpu_mem: float = 0.90, fp8: bool = False):
         from vllm import LLM
+        kw = {"quantization": "fp8"} if fp8 else {}              # mais rápido para gerar; as notas usam bf16
         self.llm = LLM(model=nome, max_model_len=max_len, gpu_memory_utilization=gpu_mem, max_logprobs=TOPK,
-                       trust_remote_code=False, enable_prefix_caching=True)
+                       trust_remote_code=False, enable_prefix_caching=True, **kw)
         self.tok = self.llm.get_tokenizer()
 
     def gerar(self, prompts_conversa: list[str], n: int, max_novos: int, temperatura: float, semente: int) -> list[list[str]]:
@@ -122,11 +123,11 @@ def motor(nome: str, tipo: str, **kw):
 
 # ------------------------------------------------------------------------------------------------ etapas
 def resolver(professor: str, aluno: str, saida: Path, itens: list[dict], tipo_motor: str = "vllm", n: int = 2,
-             max_novos: int = 8192, temperatura: float = 0.6, lote: int = 512, log=print) -> dict:
+             max_novos: int = 8192, temperatura: float = 0.6, lote: int = 512, fp8: bool = False, log=print) -> dict:
     saida = Path(saida)
     saida.parent.mkdir(parents=True, exist_ok=True)
     tok_aluno = _tok(aluno)
-    M = motor(professor, tipo_motor)
+    M = motor(professor, tipo_motor, max_len=max_novos + 2048, fp8=fp8) if tipo_motor == "vllm" else motor(professor, tipo_motor)
     feitos = set()
     if saida.exists():                                       # retoma de onde parou
         feitos = {json.loads(l)["id"] for l in saida.read_text(encoding="utf-8").split("\n") if l.strip()}
@@ -199,6 +200,7 @@ def main(argv=None):
     r.add_argument("--motor", default="vllm", choices=["vllm", "hf"])
     r.add_argument("--n", type=int, default=2, help="tentativas por problema")
     r.add_argument("--max-novos", type=int, default=8192)
+    r.add_argument("--fp8", action="store_true", help="professor em FP8 ao gerar (mais rápido)")
     for f, d in [("gsm8k", 2000), ("math", 3000), ("aime", 900), ("numina", 2000), ("edp", 1500)]:
         r.add_argument(f"--n-{f}", type=int, default=d)
     a = sub.add_parser("anotar")
@@ -211,7 +213,7 @@ def main(argv=None):
     x = ap.parse_args(argv)
     if x.cmd == "resolver":
         itens = dados_mat.treino(x.n_gsm8k, x.n_math, x.n_aime, x.n_numina, x.n_edp)
-        print(json.dumps(resolver(x.professor, x.aluno, Path(x.saida), itens, x.motor, x.n, x.max_novos), indent=1))
+        print(json.dumps(resolver(x.professor, x.aluno, Path(x.saida), itens, x.motor, x.n, x.max_novos, fp8=x.fp8), indent=1))
     elif x.cmd == "anotar":
         print(json.dumps(anotar(x.professor, Path(x.solucoes), Path(x.saida), x.motor), indent=1))
     else:

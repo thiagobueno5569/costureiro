@@ -217,6 +217,54 @@ def obter_conversor(log=print) -> Path:
     return script
 
 
+FONTE_LLAMA = AQUI / "llama_cpp_fonte"
+
+
+def obter_quantizador(log=print) -> Path:
+    """Compila (só uma vez) o llama-quantize do llama.cpp, no mesmo commit do conversor (só CPU; ~5 min)."""
+    binario = FONTE_LLAMA / "build" / "bin" / ("llama-quantize.exe" if os.name == "nt" else "llama-quantize")
+    if binario.exists():
+        return binario
+    if not shutil.which("cmake"):
+        subprocess.run([sys.executable, "-m", "pip", "install", "-q", "cmake"], check=True)
+    if not (FONTE_LLAMA / "CMakeLists.txt").exists():
+        log("  baixando o código do llama.cpp para compilar o quantizador...")
+        dados = urllib.request.urlopen(f"https://codeload.github.com/ggml-org/llama.cpp/zip/{LLAMA_CPP_COMMIT}", timeout=600).read()
+        tmp = FONTE_LLAMA.with_name("llama_cpp_fonte_tmp")
+        shutil.rmtree(tmp, ignore_errors=True)
+        with zipfile.ZipFile(io.BytesIO(dados)) as z:
+            raiz = z.namelist()[0].split("/")[0]
+            for n in z.namelist():
+                rel = n[len(raiz) + 1:]
+                if rel and not n.endswith("/"):
+                    d = tmp / rel
+                    d.parent.mkdir(parents=True, exist_ok=True)
+                    d.write_bytes(z.read(n))
+        shutil.rmtree(FONTE_LLAMA, ignore_errors=True)
+        tmp.rename(FONTE_LLAMA)
+    log("  compilando o llama-quantize (só na primeira vez)...")
+    cmake = shutil.which("cmake") or "cmake"
+    subprocess.run([cmake, "-S", str(FONTE_LLAMA), "-B", str(FONTE_LLAMA / "build"), "-DGGML_CUDA=OFF",
+                    "-DLLAMA_CURL=OFF", "-DLLAMA_BUILD_TESTS=OFF", "-DCMAKE_BUILD_TYPE=Release"],
+                   check=True, capture_output=True)
+    subprocess.run([cmake, "--build", str(FONTE_LLAMA / "build"), "--target", "llama-quantize", "-j",
+                    str(os.cpu_count() or 4)], check=True, capture_output=True)
+    if not binario.exists():
+        raise RuntimeError("não consegui compilar o llama-quantize")
+    return binario
+
+
+def quantizar(entrada: Path, saida: Path, tipo: str = "Q4_K_M", log=print) -> Path:
+    """.gguf grande (bf16/f16) → .gguf quantizado (ex.: Q4_K_M, o que cabe em PCs comuns)."""
+    q = obter_quantizador(log)
+    log(f"  quantizando para {tipo}...")
+    p = subprocess.run([str(q), str(entrada), str(saida), tipo, str(os.cpu_count() or 4)],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if p.returncode != 0 or not Path(saida).exists():
+        raise RuntimeError("o llama-quantize falhou:\n" + (p.stderr or p.stdout)[-3000:])
+    return Path(saida)
+
+
 def para_gguf(pasta_hf: Path, arquivo: Path, tipo: str = "q8_0", log=print, extras: list[str] | None = None) -> Path:
     script = obter_conversor(log)
     for pacote in ("numpy", "yaml", "tqdm", "requests", "safetensors", "sentencepiece", "google.protobuf"):
