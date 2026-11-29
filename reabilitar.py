@@ -94,19 +94,44 @@ def carregar_exemplos(solucoes: Path, notas: Path | None, tok, max_tok: int) -> 
     return ex, com_notas
 
 
-def perda(logits: torch.Tensor, ex: dict, alfa: float) -> tuple[torch.Tensor, float, float]:
-    """logits [L, V] do aluno; perda só nas palavras da resposta."""
+def _pedaco(lg, alvo, I, V, tem_notas: bool):
+    """Soma da entropia cruzada (e das notas do professor) num pedaço de posições, em float32."""
+    lp = lg.float().log_softmax(-1)
+    ce = -lp.gather(1, alvo[:, None]).sum()
+    if not tem_notas:
+        return ce, ce * 0
+    kd = -(V.float().softmax(-1) * lp.gather(1, I)).sum()
+    return ce, kd
+
+
+def perda(logits: torch.Tensor, ex: dict, alfa: float, pedaco: int = 1024) -> tuple[torch.Tensor, float, float]:
+    """logits [L, V] do aluno; perda só nas palavras da resposta.
+
+    Com vocabulários grandes (248 mil palavras no Qwen3.5/3.6) a conta em float32 de uma solução longa não caberia
+    na memória: faz em pedaços de `pedaco` posições, e cada pedaço é recalculado na volta do gradiente."""
+    from torch.utils.checkpoint import checkpoint
     ids, ini = ex["ids"].to(logits.device), ex["ini"]
-    lp = logits[ini - 1: len(ids) - 1].float().log_softmax(-1)          # prevê os tokens ini..L-1
+    lg = logits[ini - 1: len(ids) - 1]                                   # prevê os tokens ini..L-1
     alvo = ids[ini:]
-    ce = -lp.gather(1, alvo[:, None]).squeeze(1).mean()
-    if ex["notas"] is None or alfa <= 0:
-        return ce, ce.item(), float("nan")
-    I, V = ex["notas"]
-    I, V = I[: len(alvo)].to(logits.device), V[: len(alvo)].to(logits.device)
-    pt = V.softmax(-1)                                                   # distribuição do professor (top-20)
-    kd = -(pt * lp.gather(1, I)).sum(-1).mean()
-    return (1 - alfa) * ce + alfa * kd, ce.item(), kd.item()
+    tem = ex["notas"] is not None and alfa > 0
+    if tem:
+        I, V = ex["notas"]
+        I, V = I[: len(alvo)].to(logits.device), V[: len(alvo)].to(logits.device)
+    ce_t = kd_t = 0
+    for a in range(0, len(alvo), pedaco):
+        sl = slice(a, a + pedaco)
+        args = (lg[sl], alvo[sl], I[sl] if tem else alvo[sl, None], V[sl] if tem else alvo[sl, None])
+        if lg.requires_grad:
+            ce, kd = checkpoint(_pedaco, *args, tem, use_reentrant=False)
+        else:
+            ce, kd = _pedaco(*args, tem)
+        ce_t, kd_t = ce_t + ce, kd_t + kd
+    n = len(alvo)
+    ce_m = ce_t / n
+    if not tem:
+        return ce_m, ce_m.item(), float("nan")
+    kd_m = kd_t / n
+    return (1 - alfa) * ce_m + alfa * kd_m, ce_m.item(), kd_m.item()
 
 
 @torch.no_grad()

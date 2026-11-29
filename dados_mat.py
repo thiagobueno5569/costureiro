@@ -14,6 +14,8 @@ import re
 import edp
 
 INSTRUCAO = "Please reason step by step, and put your final answer within \\boxed{}."
+INSTRUCAO_PT = ("Resolva o problema passo a passo, explicando o raciocínio em português, e coloque a resposta final "
+                "dentro de \\boxed{}.")
 MATERIAS = ["algebra", "counting_and_probability", "geometry", "intermediate_algebra", "number_theory",
             "prealgebra", "precalculus"]
 
@@ -90,8 +92,126 @@ def teste(nome: str, n: int | None = None, semente: int = 12345) -> list[dict]:
 def prompt(item: dict) -> str:
     """O texto que vai para o modelo (em formato de conversa, como usuário)."""
     if item.get("fonte") == "edp":
-        return item["prompt"]
-    return f"{item['enunciado']}\n\n{INSTRUCAO}"
+        return item["prompt"] + ("\nExplique o raciocínio em português." if item.get("pt") else "")
+    return f"{item['enunciado']}\n\n{INSTRUCAO_PT if item.get('pt') else INSTRUCAO}"
+
+
+# ------------------------------------------------------------------------------------------------ soluções prontas
+def _taxa(v) -> float | None:
+    """'5/32', 0.15 ou 'n/a' → fração de acerto (ou None)."""
+    try:
+        if isinstance(v, str) and "/" in v:
+            a, b = v.split("/")
+            return int(a) / int(b)
+        return float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def _como_qwen(texto: str) -> str | None:
+    """Solução com raciocínio → '<raciocínio></think>\n\n<resposta final>' (o template do aluno já abre o <think>).
+    Sem </think> ou sem \\boxed na parte final, descarta."""
+    t = texto.strip()
+    if t.startswith("<think>"):
+        t = t[len("<think>"):].lstrip("\n")
+    if "</think>" not in t:
+        return None
+    raciocinio, final = t.split("</think>", 1)
+    if edp.ultima_caixa(final) is None:
+        return None
+    return raciocinio.strip() + "\n</think>\n\n" + final.strip()
+
+
+def prontas_openmath(n: int, frac_dificeis: float = 0.5, semente: int = 0, log=print) -> tuple[list[dict], list[dict]]:
+    """OpenMathReasoning (cot): soluções longas já escritas (DeepSeek-R1/QwQ-32B), só com resposta do fórum.
+    Devolve (soluções prontas, problemas difíceis para o professor refazer)."""
+    from datasets import load_dataset
+    ds = load_dataset("nvidia/OpenMathReasoning", split="cot", streaming=True)
+    rng = random.Random(semente)
+    vistos, faceis, dificeis = set(), [], []
+    alvo_dif = int(n * frac_dificeis)
+    for r in ds:
+        if r.get("problem_type") != "has_answer_extracted" or r.get("inference_mode", "cot") != "cot":
+            continue
+        prob = r["problem"]
+        if prob in vistos:
+            continue
+        sol = _como_qwen(r.get("generated_solution") or "")
+        item = {"id": f"omr-{len(vistos)}", "fonte": "openmath", "enunciado": prob, "gabarito": r["expected_answer"]}
+        if sol is None or not conferir(item, sol):
+            continue
+        vistos.add(prob)
+        taxa = _taxa(r.get("pass_rate_72b_tir"))
+        item["taxa_72b"] = taxa
+        item["solucao"] = sol
+        (dificeis if taxa is not None and taxa <= 0.25 else faceis).append(item)
+        if len(faceis) >= n - alvo_dif and len(dificeis) >= alvo_dif:
+            break
+        if len(vistos) > 40 * n:                              # não varre o conjunto inteiro (3,2 milhões)
+            break
+    rng.shuffle(faceis)
+    rng.shuffle(dificeis)
+    log(f"  OpenMathReasoning: {len(faceis)} médios/fáceis e {len(dificeis)} difíceis (o 72B acerta ≤ 25%) conferidos")
+    return faceis[: n - alvo_dif] + dificeis[:alvo_dif], dificeis[alvo_dif:]
+
+
+def prontas_nemotron(n: int, semente: int = 0, log=print) -> list[dict]:
+    """Nemotron-Math-v2 (gpt-oss-120b, raciocínio 'high', sem ferramenta), já filtrado pelo gabarito; confiro de novo."""
+    from datasets import load_dataset
+    ds = load_dataset("nvidia/Nemotron-Math-v2", split="high_part00", streaming=True)
+    vistos, out = set(), []
+    for r in ds:
+        if r.get("tools") or r.get("changed_answer_to_majority"):
+            continue
+        prob = r.get("problem")
+        if not prob or prob in vistos:
+            continue
+        msgs = r.get("messages") or []
+        resp = next((m for m in msgs if m.get("role") == "assistant"), None)
+        if resp is None:
+            continue
+        pensamento = resp.get("reasoning_content") or resp.get("thinking") or ""
+        texto = resp.get("content") or ""
+        if pensamento and "</think>" not in texto:
+            texto = f"<think>\n{pensamento}\n</think>\n\n{texto}"
+        sol = _como_qwen(texto)
+        item = {"id": f"nmv2-{len(vistos)}", "fonte": "nemotron", "enunciado": prob, "gabarito": r["expected_answer"]}
+        vistos.add(prob)
+        if sol is None or not conferir(item, sol):
+            continue
+        item["solucao"] = sol
+        out.append(item)
+        if len(out) >= n or len(vistos) > 20 * n:
+            break
+    log(f"  Nemotron-Math-v2: {len(out)} soluções conferidas")
+    return out
+
+
+# ------------------------------------------------------------------------------------------------ descontaminação
+def _palavras(s: str) -> list[str]:
+    return re.findall(r"[a-z0-9]+", s.lower())
+
+
+def descontaminar(itens: list[dict], provas=("aime_2025", "aime_2026", "math500"), n: int = 13, log=print) -> list[dict]:
+    """Tira do treino qualquer problema que divida um trecho de n palavras (ou o texto inteiro, se curto) com as provas."""
+    grams, inteiros = set(), set()
+    for pr in provas:
+        try:
+            for it in teste(pr):
+                w = _palavras(it["enunciado"])
+                inteiros.add(" ".join(w))
+                grams |= {" ".join(w[i:i + n]) for i in range(max(0, len(w) - n + 1))}
+        except Exception as e:  # noqa: BLE001
+            log(f"  descontaminação: não consegui carregar {pr} ({type(e).__name__}); sigo sem ela")
+    limpos, fora = [], 0
+    for it in itens:
+        w = _palavras(it.get("enunciado", ""))
+        if " ".join(w) in inteiros or any(" ".join(w[i:i + n]) in grams for i in range(max(0, len(w) - n + 1))):
+            fora += 1
+            continue
+        limpos.append(it)
+    log(f"  descontaminação: {fora} problemas parecidos com as provas saíram do treino")
+    return limpos
 
 
 def resposta_final(texto: str) -> str:

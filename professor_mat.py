@@ -161,6 +161,64 @@ def resolver(professor: str, aluno: str, saida: Path, itens: list[dict], tipo_mo
     return resumo
 
 
+def gravar_prontas(itens: list[dict], aluno: str, saida: Path, max_tok: int = 8192, log=print) -> int:
+    """Soluções já escritas (coleções abertas, conferidas de novo) → mesmo formato das do professor."""
+    tok = _tok(aluno)
+    eos = tok.eos_token or "<|im_end|>"
+    saida = Path(saida)
+    saida.parent.mkdir(parents=True, exist_ok=True)
+    feitos = set()
+    if saida.exists():
+        feitos = {json.loads(l)["id"] for l in saida.read_text(encoding="utf-8").split("\n") if l.strip()}
+    n, longas = 0, 0
+    with saida.open("a", encoding="utf-8") as f:
+        for it in itens:
+            if it["id"] in feitos:
+                continue
+            pr = formato_aluno(tok, dados_mat.prompt(it))
+            resp = it["solucao"] + eos
+            if len(tok(pr + resp, add_special_tokens=False)["input_ids"]) > max_tok:
+                longas += 1                                  # seria cortada no treino (e perderia a resposta)
+                continue
+            f.write(json.dumps({"id": it["id"], "fonte": it["fonte"], "prompt": pr, "resposta": resp,
+                                "origem": "coleção aberta"}, ensure_ascii=False) + "\n")
+            n += 1
+    log(f"  soluções prontas gravadas: {n} (descartadas {longas} longas demais para {max_tok} tokens)")
+    return n
+
+
+def misto(professor: str, aluno: str, saida: Path, n_openmath: int = 4000, n_nemotron: int = 3000,
+          n_dificeis: int = 1500, n_aime: int = 900, n_edp: int = 1500, n_pt: int = 600, max_tok: int = 8192,
+          tipo_motor: str = "vllm", n: int = 2, max_novos: int = 7168, fp8: bool = False, log=print) -> dict:
+    """Modo misto (o padrão): soluções prontas de coleções abertas, conferidas de novo e descontaminadas, e o
+    professor escrevendo só onde ele faz mais diferença — problemas difíceis, AIME antigos, EDOs/EDPs e uma parte
+    em português."""
+    import random as _r
+    rng = _r.Random(0)
+    prontas, sobra_dificeis = dados_mat.prontas_openmath(n_openmath, log=log) if n_openmath else ([], [])
+    prontas += dados_mat.prontas_nemotron(n_nemotron, log=log) if n_nemotron else []
+    prontas = dados_mat.descontaminar(prontas, log=log)
+    n_prontas = gravar_prontas(prontas, aluno, saida, max_tok, log)
+    # o que o professor resolve
+    prof = [{k: v for k, v in it.items() if k not in ("solucao",)} for it in sobra_dificeis[:n_dificeis]]
+    base = dados_mat.treino(n_gsm8k=0, n_math=n_pt, n_aime=n_aime, n_numina=0, n_edp=n_edp, log=log)
+    pt = []
+    for it in base:
+        if it["fonte"] == "math" and len(pt) < n_pt:
+            pt.append({**it, "id": it["id"] + "-pt", "pt": True})
+        elif it["fonte"] != "math":
+            prof.append(it)
+    edps = [it for it in prof if it["fonte"] == "edp"]
+    for it in rng.sample(edps, min(len(edps), n_pt // 3)):
+        pt.append({**it, "id": it["id"] + "-pt", "pt": True})
+    prof = dados_mat.descontaminar(prof + pt, log=log)
+    log(f"  o professor vai resolver {len(prof)} problemas ({sum(1 for x in prof if x.get('pt'))} em português)")
+    res = resolver(professor, aluno, saida, prof, tipo_motor, n, max_novos, fp8=fp8, log=log)
+    res["prontas"] = n_prontas
+    Path(saida).with_suffix(".resumo.json").write_text(json.dumps(res, indent=1, ensure_ascii=False), encoding="utf-8")
+    return res
+
+
 def anotar(professor: str, solucoes: Path, saida: Path, tipo_motor: str = "vllm", max_tok: int = 12288,
            pedaco: int = 256, log=print) -> dict:
     """Notas do professor (top-20 por palavra da resposta), em pedaços .pt: {id: (inicio, ids[L,20], logp[L,20])}."""
@@ -203,6 +261,17 @@ def main(argv=None):
     r.add_argument("--fp8", action="store_true", help="professor em FP8 ao gerar (mais rápido)")
     for f, d in [("gsm8k", 2000), ("math", 3000), ("aime", 900), ("numina", 2000), ("edp", 1500)]:
         r.add_argument(f"--n-{f}", type=int, default=d)
+    mi = sub.add_parser("misto", help="soluções prontas conferidas + professor nos difíceis, EDPs e português")
+    mi.add_argument("--professor", required=True)
+    mi.add_argument("--aluno", required=True)
+    mi.add_argument("--saida", required=True)
+    mi.add_argument("--motor", default="vllm", choices=["vllm", "hf"])
+    mi.add_argument("--n", type=int, default=2)
+    mi.add_argument("--max-novos", type=int, default=7168)
+    mi.add_argument("--max-tok", type=int, default=8192)
+    mi.add_argument("--fp8", action="store_true")
+    for f, d in [("openmath", 4000), ("nemotron", 3000), ("dificeis", 1500), ("aime", 900), ("edp", 1500), ("pt", 600)]:
+        mi.add_argument(f"--n-{f}", type=int, default=d)
     a = sub.add_parser("anotar")
     a.add_argument("--professor", required=True)
     a.add_argument("--solucoes", required=True)
@@ -214,6 +283,9 @@ def main(argv=None):
     if x.cmd == "resolver":
         itens = dados_mat.treino(x.n_gsm8k, x.n_math, x.n_aime, x.n_numina, x.n_edp)
         print(json.dumps(resolver(x.professor, x.aluno, Path(x.saida), itens, x.motor, x.n, x.max_novos, fp8=x.fp8), indent=1))
+    elif x.cmd == "misto":
+        print(json.dumps(misto(x.professor, x.aluno, Path(x.saida), x.n_openmath, x.n_nemotron, x.n_dificeis, x.n_aime,
+                               x.n_edp, x.n_pt, x.max_tok, x.motor, x.n, x.max_novos, x.fp8), indent=1))
     elif x.cmd == "anotar":
         print(json.dumps(anotar(x.professor, Path(x.solucoes), Path(x.saida), x.motor), indent=1))
     else:

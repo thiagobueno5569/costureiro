@@ -75,11 +75,20 @@ def main():
     ap.add_argument("--max-novos-professor", type=int, default=6144)
     ap.add_argument("--amostras", type=int, default=4)
     ap.add_argument("--max-novos-prova", type=int, default=16384)
+    ap.add_argument("--modo", default="misto", choices=["misto", "professor"],
+                    help="misto: coleções abertas conferidas + professor nos difíceis/EDPs/português; professor: ele resolve tudo")
+    ap.add_argument("--n-openmath", type=int, default=4000)
+    ap.add_argument("--n-nemotron", type=int, default=3000)
+    ap.add_argument("--n-dificeis", type=int, default=1500)
+    ap.add_argument("--n-pt", type=int, default=600)
     ap.add_argument("--n-gsm8k", type=int, default=500)
     ap.add_argument("--n-math", type=int, default=2000)
-    ap.add_argument("--n-aime", type=int, default=600)
+    ap.add_argument("--n-aime", type=int, default=900)
     ap.add_argument("--n-numina", type=int, default=1000)
-    ap.add_argument("--n-edp", type=int, default=1200)
+    ap.add_argument("--n-edp", type=int, default=1500)
+    ap.add_argument("--amostras-aime", type=int, default=8)
+    ap.add_argument("--limite-queda", type=float, default=3.0,
+                    help="para de podar se a nota média cair mais que isto (pontos) em relação ao original")
     ap.add_argument("--manter-professor", action="store_true", help="não apaga o professor do cache depois de anotar")
     ap.add_argument("--fp8-professor", action="store_true", help="professor em FP8 ao resolver (mais rápido)")
     ap.add_argument("--motor", default="vllm", choices=["vllm", "hf"], help="hf só para testes com modelos pequenos")
@@ -92,12 +101,16 @@ def main():
 
     # 1-2. professor
     sol = DADOS / "solucoes.jsonl"
-    rodar("professor_resolve", [PY, "professor_mat.py", "resolver", "--professor", a.professor, "--aluno", a.aluno,
-                                "--saida", str(sol), "--n", str(a.tentativas), "--max-novos", str(a.max_novos_professor),
-                                "--n-gsm8k", str(a.n_gsm8k), "--n-math", str(a.n_math), "--n-aime", str(a.n_aime),
-                                "--n-numina", str(a.n_numina), "--n-edp", str(a.n_edp), "--motor", a.motor,
-                                *(["--fp8"] if a.fp8_professor else [])],
-          pronto=sol.with_suffix(".resumo.json"))
+    comum = ["--professor", a.professor, "--aluno", a.aluno, "--saida", str(sol), "--n", str(a.tentativas),
+             "--max-novos", str(a.max_novos_professor), "--motor", a.motor, *(["--fp8"] if a.fp8_professor else [])]
+    if a.modo == "misto":
+        cmd = [PY, "professor_mat.py", "misto", *comum, "--n-openmath", str(a.n_openmath), "--n-nemotron",
+               str(a.n_nemotron), "--n-dificeis", str(a.n_dificeis), "--n-aime", str(a.n_aime), "--n-edp", str(a.n_edp),
+               "--n-pt", str(a.n_pt)]
+    else:
+        cmd = [PY, "professor_mat.py", "resolver", *comum, "--n-gsm8k", str(a.n_gsm8k), "--n-math", str(a.n_math),
+               "--n-aime", str(a.n_aime), "--n-numina", str(a.n_numina), "--n-edp", str(a.n_edp)]
+    rodar("professor_resolve", cmd, pronto=sol.with_suffix(".resumo.json"))
     notas = DADOS / "notas"
     mesmo = subprocess.run([PY, "professor_mat.py", "vocabulario", a.aluno, a.professor], cwd=AQUI).returncode == 0
     log("professor e aluno com o mesmo vocabulário: a reabilitação usa as notas do professor" if mesmo else
@@ -110,12 +123,16 @@ def main():
         apagar_do_cache(a.professor)
 
     # 3. aluno original
-    prova = ["--amostras", str(a.amostras), "--max-novos", str(a.max_novos_prova), "--motor", a.motor,
-             *(["--provas", *a.provas] if a.provas else [])]
+    prova = ["--amostras", str(a.amostras), "--amostras-aime", str(a.amostras_aime), "--max-novos",
+             str(a.max_novos_prova), "--motor", a.motor, *(["--provas", *a.provas] if a.provas else [])]
     rodar("aval_original", [PY, "aval_mat.py", "--modelo", a.aluno, "--rotulo", f"{a.aluno.split('/')[-1]} (original)",
                             *prova, "--saida", str(SAIDA / "aval_00_original")], pronto=SAIDA / "aval_00_original.json")
 
     # 4. cortar e reabilitar, em etapas (ao retomar, começa da última etapa já reabilitada)
+    parada = SAIDA / "parada.json"
+    if parada.exists():                                          # a trava já parou a poda numa rodada anterior
+        a.etapas = json.loads(parada.read_text(encoding="utf-8"))["etapas"]
+        log(f"retomando: a poda tinha parado nas etapas {a.etapas}")
     atual = a.aluno
     feitas = [i for i, n in enumerate(a.etapas, 1) if (MODELOS / f"e{i}-{n}-reab" / "reabilitacao.json").exists()]
     inicio = max(feitas) if feitas else 1
@@ -141,29 +158,53 @@ def main():
                   pronto=reab / "reabilitacao.json")
             shutil.rmtree(podado, ignore_errors=True)          # disco: o podado sem reabilitar não é mais preciso
         rotulo = f"podado {n} especialistas + reabilitação"
+        av = SAIDA / f"aval_{i:02d}_e{i}"
         if ultimo:
             rodar(f"aval_e{i}", [PY, "aval_mat.py", "--modelo", str(reab), "--rotulo", rotulo, *prova,
-                                 "--saida", str(SAIDA / f"aval_{i:02d}_e{i}")], pronto=SAIDA / f"aval_{i:02d}_e{i}.json")
+                                 "--saida", str(av)], pronto=av.with_suffix(".json"))
         else:                                                    # etapa do meio: prova rápida
             rapida = a.provas or ["aime_2025", "math500", "edp"]
             rodar(f"aval_e{i}", [PY, "aval_mat.py", "--modelo", str(reab), "--rotulo", rotulo, "--provas", *rapida,
-                                 "--n-math500", "200", "--amostras", "2", "--max-novos", str(a.max_novos_prova),
-                                 "--motor", a.motor, "--saida", str(SAIDA / f"aval_{i:02d}_e{i}")],
-                  pronto=SAIDA / f"aval_{i:02d}_e{i}.json")
+                                 "--n-math500", "200", "--amostras", "2", "--amostras-aime", "4", "--max-novos",
+                                 str(a.max_novos_prova), "--motor", a.motor, "--saida", str(av)],
+                  pronto=av.with_suffix(".json"))
+        # trava: compara com o original nas mesmas questões
+        import aval_mat
+        dif = aval_mat.comparar(json.loads((SAIDA / "aval_00_original.json").read_text(encoding="utf-8")),
+                                json.loads(av.with_suffix(".json").read_text(encoding="utf-8")))
+        media = sum(dif.values()) / max(len(dif), 1)
+        log(f"  etapa {i} ({n} especialistas) contra o original: " +
+            ", ".join(f"{k} {v:+.1f}" for k, v in dif.items()) + f" · média {media:+.1f} pontos")
+        if media < -a.limite_queda and i > 1:
+            log(f"  caiu mais de {a.limite_queda} pontos: a poda para aqui e fica a etapa {i - 1}")
+            shutil.rmtree(reab, ignore_errors=True)
+            av.with_suffix(".json").rename(av.with_name(av.name + "_descartada.json"))
+            atual = str(MODELOS / f"e{i - 1}-{a.etapas[i - 2]}-reab")
+            a.etapas = a.etapas[: i - 1]
+            parada.write_text(json.dumps({"etapas": a.etapas, "motivo": dif}, ensure_ascii=False), encoding="utf-8")
+            break
+        if media < -a.limite_queda:
+            log("  já a primeira etapa caiu mais que o limite: sigo com ela (é o menor corte), mas veja o relatório")
         if i > 1:                                                # disco: a reabilitação anterior já serviu
             shutil.rmtree(MODELOS / f"e{i - 1}-{a.etapas[i - 2]}-reab", ignore_errors=True)
         atual = reab
+        if media < -a.limite_queda:
+            a.etapas = a.etapas[:i]
+            parada.write_text(json.dumps({"etapas": a.etapas, "motivo": dif}, ensure_ascii=False), encoding="utf-8")
+            break
 
     # 5. .gguf e relatório
     final = Path(atual)
     nome = f"costureiro-mat-{a.aluno.split('/')[-1]}-{a.etapas[-1]}esp"
-    q4 = MODELOS / f"{nome}.Q4_K_M.gguf"
+    q4, q5 = MODELOS / f"{nome}.Q4_K_M.gguf", MODELOS / f"{nome}.Q5_K_M.gguf"
     rodar("gguf", [PY, "-c", "import exportar; from pathlib import Path; "
                    f"b = exportar.para_gguf(Path({str(final)!r}), Path({str(MODELOS / (nome + '.bf16.gguf'))!r}), 'bf16'); "
+                   f"exportar.quantizar(b, Path({str(q5)!r}), 'Q5_K_M'); "
                    f"exportar.quantizar(b, Path({str(q4)!r}), 'Q4_K_M'); b.unlink()"], pronto=q4)
     avs = sorted(str(p) for p in SAIDA.glob("aval_*.json"))
     subprocess.run([PY, "aval_mat.py", "--juntar", *avs, "--saida", str(SAIDA / "RESULTADO")], cwd=AQUI)
-    log(f"pronto: {q4} ({q4.stat().st_size / 1e9:.1f} GB) · relatório {SAIDA / 'RESULTADO.md'}")
+    log(f"pronto: {q5.name} ({q5.stat().st_size / 1e9:.1f} GB) e {q4.name} ({q4.stat().st_size / 1e9:.1f} GB) · "
+        f"relatório {SAIDA / 'RESULTADO.md'}")
 
 
 if __name__ == "__main__":

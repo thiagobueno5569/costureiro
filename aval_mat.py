@@ -20,14 +20,15 @@ PROVAS = {"aime_2025": None, "aime_2026": None, "math500": None, "edp": 100}
 
 
 def avaliar(modelo: str, rotulo: str, provas: list[str], amostras: int = 4, max_novos: int = 16384,
-            motor: str = "vllm", n_math500: int | None = None, log=print) -> dict:
+            motor: str = "vllm", n_math500: int | None = None, amostras_aime: int | None = None, log=print) -> dict:
     M = professor_mat.motor(modelo, motor, max_len=max_novos + 2048) if motor == "vllm" else professor_mat.motor(modelo, motor)
     res = {"modelo": modelo, "rotulo": rotulo, "amostras": amostras, "max_novos": max_novos, "provas": {}, "itens": {}}
     for prova in provas:
         n = n_math500 if prova == "math500" else PROVAS.get(prova)
         itens = dados_mat.teste(prova, n)
         t0 = time.time()
-        outs = M.gerar([dados_mat.prompt(it) for it in itens], amostras, max_novos, 0.6, semente=0)
+        k = (amostras_aime or amostras) if prova.startswith("aime") else amostras   # 30 questões: mais tentativas
+        outs = M.gerar([dados_mat.prompt(it) for it in itens], k, max_novos, 0.6, semente=0)
         det, soma = [], 0.0
         for it, cands in zip(itens, outs):
             ok = [bool(c) and dados_mat.conferir(it, c) for c in cands]
@@ -36,8 +37,19 @@ def avaliar(modelo: str, rotulo: str, provas: list[str], amostras: int = 4, max_
                         "respostas": [dados_mat.resposta_final(c)[-600:] for c in cands]})
         res["provas"][prova] = {"nota": soma / len(itens), "n": len(itens), "minutos": (time.time() - t0) / 60}
         res["itens"][prova] = det
-        log(f"  {rotulo} · {prova}: {100 * soma / len(itens):.1f}% ({len(itens)} problemas × {amostras})")
+        log(f"  {rotulo} · {prova}: {100 * soma / len(itens):.1f}% ({len(itens)} problemas × {k})")
     return res
+
+
+def comparar(a: dict, b: dict) -> dict:
+    """Diferença de nota (b − a, em pontos) em cada prova, só nas questões que os dois fizeram."""
+    out = {}
+    for prova, det_b in b.get("itens", {}).items():
+        da = {x["id"]: x["acertos"] / x["de"] for x in a.get("itens", {}).get(prova, [])}
+        comuns = [x for x in det_b if x["id"] in da]
+        if comuns:
+            out[prova] = 100 * (sum(x["acertos"] / x["de"] for x in comuns) - sum(da[x["id"]] for x in comuns)) / len(comuns)
+    return out
 
 
 def tabela(resultados: list[dict]) -> str:
@@ -56,6 +68,7 @@ def main(argv=None):
     ap.add_argument("--rotulo")
     ap.add_argument("--provas", nargs="+", default=list(PROVAS))
     ap.add_argument("--amostras", type=int, default=4)
+    ap.add_argument("--amostras-aime", type=int, default=None)
     ap.add_argument("--max-novos", type=int, default=16384)
     ap.add_argument("--n-math500", type=int, default=None)
     ap.add_argument("--motor", default="vllm", choices=["vllm", "hf"])
@@ -72,7 +85,8 @@ def main(argv=None):
         saida.with_suffix(".md").write_text(md, encoding="utf-8")
         print(md)
         return
-    r = avaliar(a.modelo, a.rotulo or Path(a.modelo).name, a.provas, a.amostras, a.max_novos, a.motor, a.n_math500)
+    r = avaliar(a.modelo, a.rotulo or Path(a.modelo).name, a.provas, a.amostras, a.max_novos, a.motor, a.n_math500,
+                a.amostras_aime)
     saida.with_suffix(".json").write_text(json.dumps(r, indent=1, ensure_ascii=False), encoding="utf-8")
     print(tabela([r]))
 
