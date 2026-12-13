@@ -144,7 +144,8 @@
     background: var(--fundo2); border: 1px solid var(--holo-fraco); border-radius: 3px; padding: 6px 9px; color: var(--gelo); width: 100%;
   }
   .campos textarea { resize: vertical; font: 13px/1.4 var(--corpo); }
-  .campos input:invalid:not(:placeholder-shown) { border-color: var(--ambar); }
+  .campos input:user-invalid { border-color: var(--ambar); }
+  .campos [hidden] { display: none !important; }
   .campos p { margin: 0; }
   .erro { color: var(--ambar); font-size: 13px; min-height: 0; }
   .erro:empty { display: none; }
@@ -164,6 +165,8 @@
   .campos input[type=checkbox] { width: auto; accent-color: var(--holo); }
   .legenda-g i.ponto { width: 8px; height: 8px; border-radius: 50%; border: 2px solid var(--gelo); vertical-align: 0; }
   details { margin-top: 12px; font-size: 13px; }
+  details.campos-d { margin: 0 0 16px; font-size: 15px; }
+  details.campos-d > summary { font: 500 14px var(--hud); color: var(--texto2); margin-bottom: 10px; }
   details summary { cursor: pointer; color: var(--texto2); }
   #log { white-space: pre-wrap; font-size: 12px; color: var(--texto2); max-height: 220px; overflow: auto; margin: 6px 0 0; font-family: var(--corpo); }
   aside { max-height: calc(100vh - 90px); overflow: auto; position: sticky; top: 10px; }
@@ -171,7 +174,32 @@
   dialog::backdrop { background: rgba(2, 10, 16, .72); }
   dialog h2 { font: 600 20px var(--hud); margin: 0; }
   .rotulo-campo { font-size: 13px; color: var(--texto2); margin: 0 0 2px; }
-  .linha-tarefa { display: grid; grid-template-columns: 1fr 1.4fr auto; gap: 8px; margin: 0 0 8px; align-items: center; }
+  .tarefa-ed { border-left: 2px solid var(--holo-fraco); padding: 6px 0 6px 10px; margin: 0 0 12px; }
+  .tarefa-ed .topo { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; }
+  .tarefa-ed input { background: var(--fundo); border: 1px solid var(--holo-fraco); border-radius: 3px; padding: 6px 9px; color: var(--gelo); width: 100%; }
+  .tarefa-ed .colar { margin-top: 6px; font-size: 13px; }
+  .tarefa-ed .medida { margin: 4px 0 0; font-size: 12px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .chips:empty { display: none; }
+  .chip { display: inline-flex; align-items: center; gap: 4px; background: rgba(111, 232, 255, .1); border: 1px solid var(--holo-fraco);
+          border-radius: 12px; padding: 2px 4px 2px 10px; font-size: 13px; max-width: 100%; }
+  .chip button { background: none; border: 0; color: var(--texto2); cursor: pointer; font-size: 15px; line-height: 1; padding: 0 4px; }
+  dialog.largo-d { width: min(760px, 96vw); }
+  dialog.largo-d h2 { margin-bottom: 6px; }
+  .raizes { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+  .chip-ir { background: none; border: 1px solid var(--holo-fraco); border-radius: 12px; padding: 2px 10px; cursor: pointer; font-size: 13px; }
+  .chip-ir:hover { border-color: var(--holo); }
+  .barra-cam { display: flex; gap: 8px; }
+  .barra-cam input { flex: 1; background: var(--fundo); border: 1px solid var(--holo-fraco); border-radius: 3px; padding: 6px 9px; }
+  .lista-arq { list-style: none; margin: 10px 0; padding: 0; height: min(46vh, 380px); overflow: auto; border: 1px solid var(--linha); border-radius: 3px; }
+  .lista-arq li { display: grid; grid-template-columns: 26px 1fr; align-items: center; border-bottom: 1px solid var(--linha); }
+  .lista-arq li.dica { display: block; padding: 10px; }
+  .lista-arq input { margin: 0 auto; accent-color: var(--holo); }
+  .lista-arq .entrar, .lista-arq .arq { background: none; border: 0; text-align: left; padding: 7px 8px; cursor: pointer; display: flex; gap: 8px; justify-content: space-between; width: 100%; font-size: 14px; }
+  .lista-arq .entrar { justify-content: flex-start; color: var(--gelo); }
+  .lista-arq .icone { color: var(--holo); width: 12px; }
+  .lista-arq li:hover { background: rgba(111, 232, 255, .05); }
+  .lista-arq .tam { color: var(--texto2); font-size: 12px; }
   .grupo-cristal.treinando .fio { stroke-dasharray: 8 6; animation: correr .8s linear infinite; stroke-width: 3; }
   @keyframes correr { to { stroke-dashoffset: -14; } }
   @media (prefers-reduced-motion: reduce) {
@@ -202,7 +230,7 @@
     <label class="largo">Nome<input name="nome" required pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,63}" placeholder="mat-codigo"></label>
     <label class="largo">IA base (a que conversa e recebe os cristais)<input name="base" list="l-bases" required placeholder="Qwen/Qwen2.5-1.5B-Instruct"></label>
     <div class="largo"><p class="rotulo-campo">Tarefas e os textos de cada uma</p>
-      <p class="dica">Cada tarefa precisa de uma pasta ou arquivo de texto (.txt, .md, .py, .pdf…). O treino e o veredito usam esses textos.</p>
+      <p class="dica">Para cada tarefa, escolha as pastas ou arquivos de texto (.pdf, .txt, .md, .py, .tex…). O treino e o veredito usam esses textos.</p>
       <div id="tarefas-nova"></div>
       <button type="button" class="link" id="mais-tarefa">Mais uma tarefa</button></div>
     <p class="erro largo" role="alert"></p>
@@ -210,7 +238,22 @@
   </form>
 </dialog>
 <datalist id="l-bases"></datalist>
-<datalist id="l-pastas"></datalist>
+<dialog id="d-arquivos" class="largo-d" aria-labelledby="t-arquivos">
+  <h2 id="t-arquivos">Escolher textos</h2>
+  <p class="dica">Abra a pasta, marque as pastas ou arquivos (.pdf, .txt, .md, .py, .tex…) e clique em usar. Uma pasta marcada entra com tudo o que tem dentro, subpastas também.</p>
+  <div id="raizes" class="raizes"></div>
+  <div class="barra-cam"><input id="caminho-arq" aria-label="Pasta aberta"><button type="button" class="acao fraca" id="ir-arq">Abrir</button></div>
+  <ul id="lista-arq" class="lista-arq"></ul>
+  <p id="marcados" class="dica"></p>
+  <p class="erro" id="erro-arq" role="alert"></p>
+  <div class="botoes">
+    <button type="button" class="acao" id="usar-marcados">Usar selecionados</button>
+    <button type="button" class="acao fraca" id="usar-pasta">Usar a pasta aberta inteira</button>
+    <span id="janela-sistema" hidden><button type="button" class="link" id="jan-pasta">abrir a janela do Windows (pasta)</button> ·
+      <button type="button" class="link" id="jan-arqs">(arquivos)</button></span>
+    <button type="button" class="link" id="cancelar-arq" style="margin-left:auto">Cancelar</button>
+  </div>
+</dialog>
 
 <main>
   <svg id="palco" viewBox="0 0 1180 760" role="img" aria-labelledby="palco-desc">
@@ -467,6 +510,13 @@ function montar(a) {
   const tarefas = D.tarefas.map(t => `<option>${esc(t)}</option>`).join("");
   const sug = T && T.tipo === "mapa" && T.mescla === D.nome && T.resultado ? T.resultado : null;
   a.innerHTML = `
+    <details class="campos-d" id="d-textos" ${montar.textosAberto ? "open" : ""}>
+      <summary>Textos das tarefas (${D.tarefas.length} tarefa${D.tarefas.length === 1 ? "" : "s"})</summary>
+      <div id="ed-textos"></div>
+      <p class="botoes"><button type="button" class="link" id="mais-t">Mais uma tarefa</button>
+        <button type="button" class="acao" id="salvar-t">Salvar textos</button> <span class="ok" role="status" id="ok-t"></span></p>
+      <p class="erro" role="alert" id="erro-t"></p>
+    </details>
     <form id="f-cristal" class="campos">
       <h3>Adicionar cristal</h3>
       <label class="largo">IA doadora<input name="origem" list="l-modelos" required placeholder="Qwen/Qwen2.5-Math-1.5B-Instruct" value="${esc(montar.ultimo?.origem || "")}"></label>
@@ -512,6 +562,15 @@ function montar(a) {
       <p class="largo"><button class="acao" type="submit">Salvar ajustes</button> <span class="ok" role="status"></span></p>
       <p class="erro largo" role="alert"></p>
     </form>`;
+
+  // contar o texto (ler PDFs) só quando a seção está aberta
+  const edT = editorTarefas($("#ed-textos"), Object.entries(D.tarefas_pastas || {}).map(([nome, pastas]) => ({ nome, pastas })), !!montar.textosAberto);
+  $("#d-textos").addEventListener("toggle", e => { if (e.target.open && !montar.textosAberto) edT.medirTodos(); montar.textosAberto = e.target.open; });
+  $("#mais-t").addEventListener("click", () => edT.mais());
+  $("#salvar-t").addEventListener("click", async () => {
+    try { await api("tarefas", { nome: D.nome, tarefas: edT.valor() }); $("#erro-t").textContent = ""; await carregar(D.nome, true); $("#ok-t") && ($("#ok-t").textContent = "Textos salvos"); }
+    catch (e) { $("#erro-t").textContent = e.message; }
+  });
 
   const fc = $("#f-cristal");
   const modo = fc.modo, cobre = $("#l-cobre");
@@ -691,32 +750,118 @@ function marcarTreinando() {
   document.querySelectorAll(".grupo-cristal").forEach(g => g.classList.toggle("treinando", emTreino(g.dataset.id)));
 }
 
-// ------------------------------------------------------------------ nova mescla
-function linhaTarefa(nome = "", pasta = "") {
-  const d = document.createElement("div"); d.className = "linha-tarefa";
-  d.innerHTML = `<input aria-label="Nome da tarefa" placeholder="tarefa (ex.: matemática)" value="${esc(nome)}">
-    <input aria-label="Pasta ou arquivo de texto" list="l-pastas" placeholder="textos/matematica" value="${esc(pasta)}">
-    <button type="button" class="link" aria-label="Tirar esta tarefa">tirar</button>`;
-  d.querySelector("button").addEventListener("click", () => d.remove());
-  $("#tarefas-nova").appendChild(d);
+// ------------------------------------------------------------------ escolher textos (explorador do painel + janela do sistema)
+const nomeArq = c => (c || "").split(/[\\/]/).filter(Boolean).pop() || c;
+const fmtBytes = b => b >= 1048576 ? num((b / 1048576).toFixed(1)) + " MB" : Math.max(1, Math.round(b / 1024)) + " KB";
+let ultimaPasta = "";
+
+function escolherTextos(tarefa) {
+  return new Promise(resolve => {
+    const d = $("#d-arquivos");
+    const marcados = new Set();
+    let atual = null;
+    $("#t-arquivos").textContent = tarefa ? `Escolher textos para “${tarefa}”` : "Escolher textos";
+    $("#janela-sistema").hidden = !OP?.tem_janela;
+    const fim = lista => { d.close(); resolve(lista); };
+    const resumo = () => {
+      $("#marcados").textContent = marcados.size ? `${marcados.size} selecionado(s): ${[...marcados].map(nomeArq).join(", ")}` : "Nada selecionado. Marque pastas ou arquivos, ou use a pasta aberta inteira.";
+      $("#usar-marcados").disabled = !marcados.size;
+    };
+    async function abrir(caminho) {
+      $("#lista-arq").innerHTML = `<p class="dica">abrindo…</p>`;
+      try { atual = await api("arquivos?caminho=" + encodeURIComponent(caminho || "")); }
+      catch (e) { $("#lista-arq").innerHTML = `<p class="erro">${esc(e.message)}</p>`; return; }
+      ultimaPasta = atual.caminho;
+      $("#caminho-arq").value = atual.caminho;
+      $("#raizes").innerHTML = atual.raizes.map(r => `<button type="button" class="chip-ir" data-c="${esc(r.caminho)}">${esc(r.nome)}</button>`).join("");
+      $("#raizes").querySelectorAll("button").forEach(b => b.addEventListener("click", () => abrir(b.dataset.c)));
+      const linha = (x, pasta) => `<li class="${pasta ? "e-pasta" : "e-arq"}">
+          <input type="checkbox" aria-label="Selecionar ${esc(x.nome)}" data-c="${esc(x.caminho)}" ${marcados.has(x.caminho) ? "checked" : ""}>
+          ${pasta ? `<button type="button" class="entrar" data-c="${esc(x.caminho)}"><span class="icone" aria-hidden="true">▸</span>${esc(x.nome)}</button>`
+                  : `<label class="arq"><span>${esc(x.nome)}</span><span class="tam">${fmtBytes(x.bytes)}</span></label>`}</li>`;
+      $("#lista-arq").innerHTML = (atual.pai ? `<li class="e-pasta"><span></span><button type="button" class="entrar" data-c="${esc(atual.pai)}"><span class="icone" aria-hidden="true">◂</span>voltar uma pasta</button></li>` : "")
+        + atual.pastas.map(x => linha(x, true)).join("") + atual.arquivos.map(x => linha(x, false)).join("")
+        + (!atual.pastas.length && !atual.arquivos.length ? `<li class="dica">Pasta vazia (só aparecem subpastas e arquivos de texto: .pdf, .txt, .md, .py, .tex…).</li>` : "");
+      $("#lista-arq").querySelectorAll("button.entrar").forEach(b => b.addEventListener("click", () => abrir(b.dataset.c)));
+      $("#lista-arq").querySelectorAll("label.arq").forEach(l => l.addEventListener("click", () => { const c = l.parentElement.querySelector("input"); c.checked = !c.checked; c.dispatchEvent(new Event("change")); }));
+      $("#lista-arq").querySelectorAll("input[type=checkbox]").forEach(c => c.addEventListener("change", () => { c.checked ? marcados.add(c.dataset.c) : marcados.delete(c.dataset.c); resumo(); }));
+      $("#usar-pasta").textContent = `Usar a pasta “${nomeArq(atual.caminho)}” inteira`;
+    }
+    $("#ir-arq").onclick = () => abrir($("#caminho-arq").value);
+    $("#caminho-arq").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); abrir($("#caminho-arq").value); } };
+    $("#usar-pasta").onclick = () => atual && fim([atual.caminho]);
+    $("#usar-marcados").onclick = () => fim([...marcados]);
+    $("#cancelar-arq").onclick = () => fim([]);
+    d.oncancel = () => resolve([]);
+    $("#jan-pasta").onclick = async () => { try { const r = await api("janela", { tipo: "pasta" }); if (r.caminhos.length) fim(r.caminhos); } catch (e) { $("#erro-arq").textContent = e.message; } };
+    $("#jan-arqs").onclick = async () => { try { const r = await api("janela", { tipo: "arquivos" }); if (r.caminhos.length) fim(r.caminhos); } catch (e) { $("#erro-arq").textContent = e.message; } };
+    $("#erro-arq").textContent = "";
+    resumo();
+    d.showModal();
+    abrir(ultimaPasta);
+  });
 }
+
+// editor de tarefas: nome + pastas/arquivos escolhidos (chips) + quanto texto tem
+function editorTarefas(caixa, iniciais, medirJa = true) {
+  caixa.innerHTML = "";
+  const linhas = [];
+  function linha(nome = "", pastas = []) {
+    const d = document.createElement("div"); d.className = "tarefa-ed";
+    const L = { nome, pastas: [...pastas], d };
+    d.innerHTML = `<div class="topo"><input class="nome-t" aria-label="Nome da tarefa" placeholder="tarefa (ex.: matemática)" value="${esc(nome)}">
+        <button type="button" class="acao fraca escolher">Escolher textos</button>
+        <button type="button" class="link tirar" aria-label="Tirar esta tarefa">tirar</button></div>
+      <div class="chips"></div>
+      <input class="colar" aria-label="Colar caminho" placeholder="ou cole um caminho (C:\\Users\\…\\textos ou file:///C:/…) e aperte Enter">
+      <p class="medida dica"></p>`;
+    const desenhar = () => {
+      d.querySelector(".chips").innerHTML = L.pastas.map((p, i) => `<span class="chip" title="${esc(p)}">${esc(nomeArq(p))}<button type="button" aria-label="Tirar ${esc(nomeArq(p))}" data-i="${i}">×</button></span>`).join("");
+      d.querySelectorAll(".chip button").forEach(b => b.addEventListener("click", () => { L.pastas.splice(+b.dataset.i, 1); desenhar(); medir(); }));
+    };
+    let vez = 0;
+    async function medir() {
+      const m = d.querySelector(".medida"), eu = ++vez;
+      if (!L.pastas.length) { m.textContent = ""; m.className = "medida dica"; return; }
+      m.textContent = "contando o texto…"; m.className = "medida dica";
+      try {
+        const r = await api("medir_textos", { pastas: L.pastas });
+        if (eu !== vez) return;
+        L.pastas = r.caminhos; desenhar();
+        m.textContent = `${r.arquivos} arquivo(s) · ${fmtN(r.caracteres)} caracteres · ${r.trechos} trechos` + (r.aviso ? `. ${r.aviso}.` : "");
+        m.className = "medida " + (r.trechos < 30 ? "erro" : "dica");
+      } catch (e) { if (eu === vez) { m.textContent = e.message; m.className = "medida erro"; } }
+    }
+    const somar = lista => { lista.forEach(c => { if (c && !L.pastas.includes(c)) L.pastas.push(c); }); desenhar(); medir(); };
+    d.querySelector(".escolher").addEventListener("click", async () => somar(await escolherTextos(d.querySelector(".nome-t").value.trim())));
+    d.querySelector(".colar").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); somar([e.target.value.trim()]); e.target.value = ""; } });
+    d.querySelector(".colar").addEventListener("change", e => { if (e.target.value.trim()) { somar([e.target.value.trim()]); e.target.value = ""; } });
+    d.querySelector(".tirar").addEventListener("click", () => { d.remove(); linhas.splice(linhas.indexOf(L), 1); });
+    d.querySelector(".nome-t").addEventListener("input", e => { L.nome = e.target.value; });
+    L.medir = medir;
+    caixa.appendChild(d); linhas.push(L); desenhar(); if (medirJa) medir();
+  }
+  (iniciais.length ? iniciais : [{ nome: "", pastas: [] }]).forEach(t => linha(t.nome, t.pastas));
+  return { mais: () => linha(), medirTodos: () => linhas.forEach(l => l.medir()), valor: () => linhas.map(l => ({ nome: l.d.querySelector(".nome-t").value.trim(), pastas: l.pastas })) };
+}
+
+// ------------------------------------------------------------------ nova mescla
+let edNova = null;
 $("#b-nova").addEventListener("click", () => {
   const f = $("#f-nova"); f.reset(); f.querySelector(".erro").textContent = "";
-  $("#tarefas-nova").innerHTML = "";
   const ps = OP?.pastas_texto || [];
-  const acha = k => ps.find(p => p.toLowerCase().includes(k)) || "";
-  linhaTarefa("matemática", acha("mat")); linhaTarefa("programação", acha("prog"));
+  const acha = k => ps.filter(p => p.toLowerCase().includes(k)).slice(0, 1);
+  edNova = editorTarefas($("#tarefas-nova"), [{ nome: "matemática", pastas: acha("mat") }, { nome: "programação", pastas: acha("prog") }]);
   $("#d-nova").showModal();
 });
-$("#mais-tarefa").addEventListener("click", () => linhaTarefa());
+$("#mais-tarefa").addEventListener("click", () => edNova && edNova.mais());
 $("#f-nova").addEventListener("submit", async e => {
   e.preventDefault();
   if (e.submitter && e.submitter.value === "cancelar") { $("#d-nova").close(); return; }
   const f = e.target;
-  const tarefas = [...document.querySelectorAll("#tarefas-nova .linha-tarefa")].map(l => { const [n, p] = l.querySelectorAll("input"); return { nome: n.value, pasta: p.value }; });
   try {
     f.querySelector("button[value=criar]").disabled = true;
-    const r = await api("nova", { nome: f.nome.value.trim(), base: f.base.value.trim(), tarefas });
+    const r = await api("nova", { nome: f.nome.value.trim(), base: f.base.value.trim(), tarefas: edNova.valor() });
     $("#d-nova").close();
     await listarMesclas(r.nome);
     aba = "montar"; lado();
@@ -790,7 +935,6 @@ async function listarMesclas(escolher) {
 }
 (async () => {
   OP = await api("opcoes").catch(() => ({ modelos: [], pastas_texto: [] }));
-  $("#l-pastas").innerHTML = (OP.pastas_texto || []).map(p => `<option value="${esc(p)}">`).join("");
   $("#l-bases").innerHTML = opcoesModelos();
   $("#escolha").addEventListener("change", () => { foco = null; carregar($("#escolha").value); });
   const pedido = new URLSearchParams(location.search).get("mescla");

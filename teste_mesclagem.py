@@ -321,10 +321,11 @@ def esperar(maximo=600):
 
 
 import urllib.error
+import urllib.parse
 cod, r = post("/api/nova", {"nome": "tem espaço", "base": A, "tarefas": []})
 confere(cod == 400 and "nome" in r["erro"], f"recusa nome inválido ({r['erro']})")
 cod, r = post("/api/nova", {"nome": "p9", "base": A, "tarefas": [{"nome": "matemática", "pasta": str(TMP / "nao_existe")}]})
-confere(cod == 400 and "não existe" in r["erro"], "recusa pasta de texto que não existe")
+confere(cod == 400 and "não achei" in r["erro"], "recusa pasta de texto que não existe")
 cod, r = post("/api/nova", {"nome": "p9", "base": A, "tarefas": [
     {"nome": "matemática", "pasta": TAREFAS["matemática"][0]}, {"nome": "programação", "pasta": TAREFAS["programação"][0]}]})
 confere(cod == 200 and r["camadas"] == 6, "cria a mescla pelo painel")
@@ -367,6 +368,35 @@ cod, r = post("/api/cristal", {"nome": "p9", **s0})
 confere(cod == 200, "adiciona a sugestão do mapa")
 cod, r = post("/api/remover", {"nome": "p9", "cristal": r["cristal"]})
 confere(cod == 200 and len(json.loads(urllib.request.urlopen(url + "/api/mescla?nome=p9").read())["cristais"]) == 1, "remove cristal")
+
+# caminhos como o navegador copia, explorador de pastas e textos
+from mesclagem.painel import normalizar_caminho
+pdir = TMP / "minha pasta é"
+pdir.mkdir()
+(pdir / "Lista pré-prova AV3.txt").write_text(MAT[:5000], encoding="utf-8")
+(pdir / "foto.png").write_bytes(b"x")
+url_arq = (pdir / "Lista pré-prova AV3.txt").as_uri()
+confere("%20" in url_arq and normalizar_caminho(url_arq) == pdir / "Lista pré-prova AV3.txt", f"entende {url_arq[-40:]}")
+confere(str(normalizar_caminho('"' + str(pdir) + '"')) == str(pdir), "tira aspas do caminho colado")
+confere(normalizar_caminho("file:///C:/Users/thiago/Desktop/Lista%20pr%C3%A9-prova%20AV3.pdf").as_posix()
+        == "C:/Users/thiago/Desktop/Lista pré-prova AV3.pdf", "file:///C:/… do Windows vira C:/…")
+ex = json.loads(urllib.request.urlopen(url + "/api/arquivos?caminho=" + urllib.parse.quote(str(pdir))).read())
+confere([a["nome"] for a in ex["arquivos"]] == ["Lista pré-prova AV3.txt"] and ex["pai"] == str(TMP),
+        "o explorador lista só os textos que o treino lê, e a pasta de cima")
+confere(any(r["nome"] == "Início" for r in ex["raizes"]), "atalhos de pastas")
+cod, r = post("/api/medir_textos", {"pastas": [url_arq, TAREFAS["programação"][0]]})
+confere(cod == 200 and r["arquivos"] == 2 and r["caracteres"] > 20000 and r["trechos"] > 10, f"conta o texto ({r.get('trechos')} trechos)")
+cod, r = post("/api/medir_textos", {"pastas": [url_arq]})
+confere(r["aviso"].startswith("Pouco texto"), "avisa quando o texto é pouco")
+cod, r = post("/api/medir_textos", {"pastas": [str(pdir / "foto.png")]})
+confere(cod == 400 and "não é um tipo de texto" in r["erro"], "recusa arquivo que não é texto")
+cod, r = post("/api/nova", {"nome": "p9b", "base": A, "tarefas": [{"nome": "matemática", "pastas": [url_arq, TAREFAS["matemática"][0]]}]})
+confere(cod == 200, "cria mescla com várias pastas e um file:// por tarefa")
+cod, r = post("/api/tarefas", {"nome": "p9", "tarefas": [{"nome": "programação", "pastas": TAREFAS["programação"]}]})
+confere(cod == 400 and "matemática" in r["erro"], "não tira a tarefa de um cristal que existe")
+cod, r = post("/api/tarefas", {"nome": "p9", "tarefas": [{"nome": "matemática", "pastas": [str(pdir)] + TAREFAS["matemática"]},
+                                                       {"nome": "programação", "pastas": TAREFAS["programação"]}]})
+confere(cod == 200 and len(r["tarefas"]["matemática"]) == 2, "troca os textos de uma mescla existente")
 cod, r = post("/api/cristalizar", {"nome": "exemplo"})
 confere(cod == 400, "o exemplo simulado não treina")
 srv.shutdown()

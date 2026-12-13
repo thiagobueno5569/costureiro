@@ -106,7 +106,7 @@ def opcoes() -> dict:
     pastas = []
     if TEXTOS.exists():
         pastas = [str(p) for p in sorted(TEXTOS.iterdir()) if p.is_dir()]
-    return {"modelos": SUGESTOES, "pastas_texto": pastas, "modos": list(MODOS),
+    return {"modelos": SUGESTOES, "pastas_texto": pastas, "modos": list(MODOS), "tem_janela": tem_janela(),
             "padrao": {k: getattr(Pilha("x", "x"), k) for k in AJUSTES}}
 
 
@@ -135,6 +135,169 @@ def _ocupada(nome: str):
         raise Erro("esta mescla está treinando agora; espere acabar ou pare o treino")
 
 
+# ============================================================================ textos (caminhos, explorador e janela do sistema)
+
+SUFIXOS = {".pdf", ".txt", ".md", ".py", ".js", ".ts", ".c", ".cpp", ".h", ".java", ".tex", ".rs", ".go", ".lua",
+           ".json", ".csv", ".html", ".css", ".kt", ".cs", ".m", ".r", ".sql"}     # os que o nucleo.ler_textos lê
+
+
+def normalizar_caminho(cam: str) -> Path:
+    """Aceita caminho comum, entre aspas, ou como o navegador copia (file:///C:/Users/.../Lista%20pr%C3%A9-prova.pdf)."""
+    from urllib.parse import unquote
+    c = (cam or "").strip().strip('"').strip("'").strip()
+    if c.lower().startswith("file:"):
+        u = urlparse(c)
+        c = unquote(u.path)
+        if u.netloc and u.netloc not in ("", "localhost"):          # file://servidor/pasta (rede do Windows)
+            c = f"//{u.netloc}{c}"
+        if re.match(r"^/[A-Za-z]:[/\\]", c):                       # /C:/Users -> C:/Users
+            c = c[1:]
+    elif "%" in c and not Path(c).exists() and Path(unquote(c)).exists():
+        c = unquote(c)
+    p = Path(c).expanduser()
+    if not p.is_absolute() and not p.exists() and (RAIZ / c).exists():
+        p = RAIZ / c
+    return p
+
+
+def _resolver(cam: str) -> str:
+    p = normalizar_caminho(cam)
+    if not p.exists():
+        raise Erro(f"não achei '{p}' neste computador")
+    if p.is_file() and p.suffix.lower() not in SUFIXOS:
+        raise Erro(f"'{p.name}' não é um tipo de texto que o treino lê ({', '.join(sorted(SUFIXOS))})")
+    return str(p.resolve())
+
+
+def _tarefas_de(lista) -> dict:
+    """[{nome, pastas: [...]}] (ou pasta: '...') -> {nome: [caminhos absolutos]}"""
+    tarefas = {}
+    for t in lista or []:
+        tn = (t.get("nome") or "").strip()
+        cams = t.get("pastas") or ([t["pasta"]] if t.get("pasta") else [])
+        cams = [c for c in cams if str(c).strip()]
+        if not tn and not cams:
+            continue
+        if not tn:
+            raise Erro("dê um nome para cada tarefa (ex.: matemática)")
+        if not cams:
+            raise Erro(f"escolha pelo menos uma pasta ou arquivo de texto para '{tn}'")
+        for c in cams:
+            r = _resolver(c)
+            if r not in tarefas.setdefault(tn, []):
+                tarefas[tn].append(r)
+    if not tarefas:
+        raise Erro("coloque pelo menos uma tarefa com texto")
+    return tarefas
+
+
+def medir_textos(d: dict, pasta: Path = None) -> dict:
+    """Quanto texto tem nessas pastas/arquivos (para avisar quando é pouco)."""
+    import random as _r
+    import sys
+    sys.path.insert(0, str(RAIZ))
+    import nucleo
+    cams = [_resolver(c) for c in d.get("pastas") or []]
+    arquivos = 0
+    for c in cams:
+        p = Path(c)
+        arquivos += sum(1 for f in p.rglob("*") if f.is_file() and f.suffix.lower() in SUFIXOS) if p.is_dir() else 1
+    texto = nucleo.ler_textos(cams) if cams else ""
+    trechos = len(nucleo.fatiar(texto, _r.Random(0))) if texto else 0
+    aviso = ""
+    if trechos < 30:
+        aviso = ("Pouco texto: com menos de 30 trechos o treino quase não tem o que aprender e o teste fica com 3 trechos. "
+                 "Junte mais arquivos (o ideal é 2 MB ou mais por tarefa)")
+    elif len(texto) < 2_000_000:
+        aviso = "Dá para treinar, mas com menos de 2 MB de texto o tradutor tende a decorar; mais texto ajuda"
+    return {"caminhos": cams, "arquivos": arquivos, "caracteres": len(texto), "trechos": trechos, "aviso": aviso}
+
+
+def _raizes() -> list[dict]:
+    import os
+    import string
+    casa = Path.home()
+    out = [{"nome": "Início", "caminho": str(casa)}]
+    for n in ("Desktop", "Área de Trabalho", "Documents", "Documentos", "Downloads"):
+        if (casa / n).is_dir():
+            out.append({"nome": {"Desktop": "Área de trabalho", "Documents": "Documentos"}.get(n, n), "caminho": str(casa / n)})
+    if (RAIZ / "textos").is_dir():
+        out.append({"nome": "textos do Costureiro", "caminho": str(RAIZ / "textos")})
+    if os.name == "nt":
+        out += [{"nome": f"{l}:", "caminho": f"{l}:\\"} for l in string.ascii_uppercase if os.path.exists(f"{l}:\\")]
+    else:
+        out.append({"nome": "/", "caminho": "/"})
+    return out
+
+
+def explorar(caminho: str = "") -> dict:
+    """Lista uma pasta deste computador: subpastas e arquivos de texto que o treino lê."""
+    p = normalizar_caminho(caminho) if caminho else Path.home()
+    if p.is_file():
+        p = p.parent
+    if not p.is_dir():
+        raise Erro(f"a pasta '{p}' não existe")
+    pastas, arquivos = [], []
+    try:
+        itens = sorted(p.iterdir(), key=lambda x: x.name.lower())
+    except PermissionError:
+        raise Erro(f"sem permissão para abrir '{p}'")
+    for x in itens:
+        if x.name.startswith(".") or x.name.startswith("$"):
+            continue
+        try:
+            if x.is_dir():
+                pastas.append({"nome": x.name, "caminho": str(x)})
+            elif x.suffix.lower() in SUFIXOS:
+                arquivos.append({"nome": x.name, "caminho": str(x), "bytes": x.stat().st_size})
+        except OSError:
+            continue
+    pai = str(p.parent) if p.parent != p else None
+    return {"caminho": str(p), "pai": pai, "pastas": pastas[:2000], "arquivos": arquivos[:2000], "raizes": _raizes()}
+
+
+_JANELA = r"""
+import json, sys, tkinter as tk
+from tkinter import filedialog
+r = tk.Tk(); r.withdraw(); r.attributes("-topmost", True); r.update()
+if sys.argv[1] == "pasta":
+    x = filedialog.askdirectory(parent=r, title="Escolha a pasta com os textos da tarefa")
+    out = [x] if x else []
+else:
+    out = list(filedialog.askopenfilenames(parent=r, title="Escolha os arquivos de texto da tarefa",
+        filetypes=[("Textos", "*.pdf *.txt *.md *.py *.tex *.json *.csv *.html"), ("Todos", "*.*")]))
+print(json.dumps(out))
+"""
+
+
+def tem_janela() -> bool:
+    import importlib.util
+    import os
+    if importlib.util.find_spec("tkinter") is None:
+        return False
+    return os.name == "nt" or bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")) or \
+        __import__("sys").platform == "darwin"
+
+
+def janela(d: dict, pasta: Path = None) -> dict:
+    """Abre a janela de escolher pasta/arquivos do próprio sistema (Windows Explorer etc.), num processo à parte."""
+    import subprocess
+    import sys
+    if not tem_janela():
+        raise Erro("a janela do sistema não está disponível aqui; use o explorador do painel")
+    tipo = "pasta" if d.get("tipo") == "pasta" else "arquivos"
+    try:
+        r = subprocess.run([sys.executable, "-c", _JANELA, tipo], capture_output=True, text=True, timeout=900)
+    except subprocess.TimeoutExpired:
+        raise Erro("a janela ficou aberta tempo demais")
+    try:
+        return {"caminhos": [str(Path(x)) for x in json.loads(r.stdout.strip().splitlines()[-1])]}
+    except Exception:
+        raise Erro(f"a janela do sistema não abriu: {(r.stderr or '').strip()[-300:]}")
+
+
+# ============================================================================ montar
+
 def nova(d: dict, pasta: Path) -> dict:
     nome = (d.get("nome") or "").strip()
     if not NOME_OK.match(nome) or nome == "exemplo":
@@ -144,25 +307,24 @@ def nova(d: dict, pasta: Path) -> dict:
     base = (d.get("base") or "").strip()
     if not base:
         raise Erro("escolha a IA base")
-    tarefas = {}
-    for t in d.get("tarefas") or []:
-        tn, cam = (t.get("nome") or "").strip(), (t.get("pasta") or "").strip()
-        if not tn and not cam:
-            continue
-        if not tn or not cam:
-            raise Erro("cada tarefa precisa de nome e de pasta (ou arquivo) de texto")
-        caminho = Path(cam).expanduser()
-        if not caminho.exists() and (RAIZ / cam).exists():
-            caminho = RAIZ / cam
-        if not caminho.exists():
-            raise Erro(f"a pasta de texto '{cam}' não existe neste computador")
-        tarefas.setdefault(tn, []).append(str(caminho.resolve()))
-    if not tarefas:
-        raise Erro("coloque pelo menos uma tarefa com texto (ex.: matemática = textos/matematica)")
+    tarefas = _tarefas_de(d.get("tarefas"))
     n = info(base)
     p = Pilha(nome, base, tarefas=tarefas)
     p.salvar(pasta / nome)
     return {"ok": True, "nome": nome, "camadas": n["camadas"]}
+
+
+def mudar_tarefas(d: dict, pasta: Path) -> dict:
+    """Troca os textos das tarefas de uma mescla que já existe (não mexe nos cristais já treinados)."""
+    p = _pilha(d.get("nome", ""), pasta)
+    _ocupada(p.nome)
+    novas = _tarefas_de(d.get("tarefas"))
+    sem_texto = sorted({c.tarefa for c in p.cristais if c.tarefa and c.tarefa not in novas})
+    if sem_texto:
+        raise Erro(f"há cristais da tarefa {', '.join(sem_texto)}; mantenha essa tarefa ou remova esses cristais antes")
+    p.tarefas = novas
+    p.salvar(pasta / p.nome)
+    return {"ok": True, "tarefas": novas}
 
 
 def adicionar_cristal(d: dict, pasta: Path) -> dict:
@@ -360,7 +522,7 @@ def fazer_servidor(porta: int = 7862, pasta: Path = MESCLAS, host: str = "127.0.
     pasta = Path(pasta)
     POSTS = {
         "/api/nova": nova, "/api/cristal": adicionar_cristal, "/api/remover": remover, "/api/reabrir": reabrir,
-        "/api/ajustes": ajustar, "/api/cristalizar": cristalizar, "/api/mapa": medir_mapa,
+        "/api/ajustes": ajustar, "/api/tarefas": mudar_tarefas, "/api/medir_textos": medir_textos, "/api/janela": janela, "/api/cristalizar": cristalizar, "/api/mapa": medir_mapa,
         "/api/gerar": lambda d, pa: _gerar(d.get("nome", ""), d.get("prompt", ""), int(d.get("n", 120)), pa),
     }
 
@@ -396,6 +558,8 @@ def fazer_servidor(porta: int = 7862, pasta: Path = MESCLAS, host: str = "127.0.
                     self._json(ESTADO.foto(int(q.get("desde", 0))))
                 elif u.path == "/api/opcoes":
                     self._json(opcoes())
+                elif u.path == "/api/arquivos":
+                    self._json(explorar(q.get("caminho", "")))
                 elif u.path == "/api/info":
                     self._json(info(q.get("modelo", "")))
                 else:
