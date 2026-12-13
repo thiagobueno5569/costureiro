@@ -11,7 +11,8 @@ Confere:
   5. cristalizar de ponta a ponta entre IAs de tamanhos e tokenizers diferentes (treino, controle, veredito, arquivos);
   6. a proveniência e o painel (servidor e rotas);
   7. selar: recusa o que não cabe num modelo comum e, quando cabe, a fusão devolve o modelo certo;
-  8. as sugestões do mapa ficam dentro das camadas.
+  8. as sugestões do mapa ficam dentro das camadas;
+  9. o treino pelo painel: criar, adicionar, ajustar, cristalizar com passos ao vivo, parar, mapa e sugestões.
 """
 import json
 import random
@@ -292,6 +293,83 @@ m = {"assuntos": ["matemática", "programação"], "modelos": {
         "importancia": {"matemática": [0, 0, .1, .9, .8, .7, 0, 0, 0, 0], "programação": [0, 0, 0, 0, 0, 0, .5, .5, 0, 0]}}}}
 s = mapa.sugerir(m, A, "matemática")[0]
 confere((s["de"], s["ate"]) == (3, 4) and 1 <= s["na"] < 6 and s["vantagem_bpc"] > 0, f"sugere B 3–4 na camada {s['na']}")
+
+# ------------------------------------------------------------------ 9. treino pelo painel
+print("9. treino pelo painel")
+import time as _t
+srv = painel.fazer_servidor(0, TMP / "painel")
+url = f"http://127.0.0.1:{srv.server_address[1]}"
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+
+
+def post(rota, corpo):
+    req = urllib.request.Request(url + rota, data=json.dumps(corpo).encode(), headers={"Content-Type": "application/json"})
+    try:
+        return 200, json.loads(urllib.request.urlopen(req).read())
+    except urllib.error.HTTPError as e:
+        return e.code, json.loads(e.read())
+
+
+def esperar(maximo=600):
+    fim = _t.time() + maximo
+    while _t.time() < fim:
+        t = json.loads(urllib.request.urlopen(url + "/api/tarefa").read())
+        if not t["rodando"]:
+            return t
+        _t.sleep(0.3)
+    raise AssertionError("o treino não terminou")
+
+
+import urllib.error
+cod, r = post("/api/nova", {"nome": "tem espaço", "base": A, "tarefas": []})
+confere(cod == 400 and "nome" in r["erro"], f"recusa nome inválido ({r['erro']})")
+cod, r = post("/api/nova", {"nome": "p9", "base": A, "tarefas": [{"nome": "matemática", "pasta": str(TMP / "nao_existe")}]})
+confere(cod == 400 and "não existe" in r["erro"], "recusa pasta de texto que não existe")
+cod, r = post("/api/nova", {"nome": "p9", "base": A, "tarefas": [
+    {"nome": "matemática", "pasta": TAREFAS["matemática"][0]}, {"nome": "programação", "pasta": TAREFAS["programação"][0]}]})
+confere(cod == 200 and r["camadas"] == 6, "cria a mescla pelo painel")
+cod, r = post("/api/cristal", {"nome": "p9", "origem": B, "de": 2, "ate": 9, "na": 2, "modo": "adicionar", "tarefa": "matemática"})
+confere(cod == 400 and "5 camadas" in r["erro"], f"recusa camadas que a doadora não tem ({r['erro']})")
+cod, r = post("/api/cristal", {"nome": "p9", "origem": B, "de": "1", "ate": "3", "na": "2", "modo": "adicionar", "tarefa": "matemática"})
+confere(cod == 200 and r["cristal"] == "c1", "adiciona cristal pelo painel")
+cod, r = post("/api/ajustes", {"nome": "p9", "epocas": 0})
+confere(cod == 400, "recusa ajuste fora da faixa")
+cod, r = post("/api/ajustes", {"nome": "p9", "epocas": "2", "max_trechos": "16", "max_tok": "80", "oculto": "32"})
+confere(cod == 200 and r["ajustes"]["epocas"] == 2, "salva ajustes do treino")
+cod, r = post("/api/cristalizar", {"nome": "p9", "controle": True})
+confere(cod == 200 and r["cristais"] == ["c1"], "começa a cristalizar os líquidos")
+cod, r2 = post("/api/cristalizar", {"nome": "p9"})
+confere(cod == 400, "não deixa começar dois treinos ao mesmo tempo")
+t = esperar()
+confere(not t["erro"], f"treino sem erro {t['erro']}")
+series = {p["serie"] for p in t["pontos"]}
+confere(series == {"cristal", "controle"} and len(t["pontos"]) > 10, f"passos ao vivo do cristal e do controle ({len(t['pontos'])})")
+confere(len(t["epocas"]) == 4 and set(t["medidas"]["c1"]) == {"sem", "com", "controle"}, "épocas e medidas ao vivo")
+confere(t["resultado"][0]["estado"] in ("cristalizado", "turvo"), f"veredito: {t['resultado'][0]['estado']}")
+d = json.loads(urllib.request.urlopen(url + "/api/mescla?nome=p9").read())
+confere(d["cristais"][0]["estado"] == t["resultado"][0]["estado"] and d["cristais"][0]["curva"], "a mescla mostra o resultado salvo")
+cod, r = post("/api/reabrir", {"nome": "p9", "cristal": "c1"})
+confere(cod == 200, "volta o cristal a líquido para treinar de novo")
+post("/api/ajustes", {"nome": "p9", "epocas": "40"})
+cod, r = post("/api/cristalizar", {"nome": "p9", "cristais": ["c1"]})
+_t.sleep(1.5)
+post("/api/parar", {})
+t = esperar(120)
+d = json.loads(urllib.request.urlopen(url + "/api/mescla?nome=p9").read())
+confere(d["cristais"][0]["estado"] == "liquido" and any("parado" in l for l in t["log"]), "parar deixa o cristal líquido")
+cod, r = post("/api/mapa", {"nome": "p9", "doadoras": [B], "trechos": 3})
+t = esperar()
+sug = t["resultado"]
+confere(not t["erro"] and set(sug) == {"matemática", "programação"} and sug["matemática"][0]["origem"] == B,
+        "o mapa mede e sugere cristais")
+s0 = sug["matemática"][0]
+cod, r = post("/api/cristal", {"nome": "p9", **s0})
+confere(cod == 200, "adiciona a sugestão do mapa")
+cod, r = post("/api/remover", {"nome": "p9", "cristal": r["cristal"]})
+confere(cod == 200 and len(json.loads(urllib.request.urlopen(url + "/api/mescla?nome=p9").read())["cristais"]) == 1, "remove cristal")
+cod, r = post("/api/cristalizar", {"nome": "exemplo"})
+confere(cod == 400, "o exemplo simulado não treina")
+srv.shutdown()
 
 shutil.rmtree(TMP, ignore_errors=True)
 print(f"\ntudo certo: {ok} conferências")

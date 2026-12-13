@@ -125,6 +125,7 @@ python -m mesclagem cristalizar mat
 python -m mesclagem painel            # http://127.0.0.1:7862
 ```
 
+- **Everything from the panel:** create a blend, add crystals by hand or accept map suggestions, tune training, and crystallize with a live per-step curve (crystal vs. control), epoch test points, verdict, stop and retrain.
 - **Two modes:** *adicionar* adds a gated parallel path at one base layer (starts identical to the base); *sobrepor* replaces a range of base layers, blended by a gate that starts almost closed.
 - **States:** *líquido* (not trained), *cristalizado* (beat a **control**, the same crystal with the block taken from the base itself, without hurting the other tasks), *turvo* (the gain came from the trained bridge, not the other model; kept out of the stack).
 - **Universal translator:** every model gets one entry into a shared space, built with generalized Procrustes over character-aligned anchors, so tokenizers don't matter. $W_{A\to B} = E_A E_B^\top s_B/s_A$ with no paired training, and new models join later without refitting.

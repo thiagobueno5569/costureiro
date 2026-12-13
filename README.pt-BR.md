@@ -179,6 +179,16 @@ Escolha uma IA base e uma tarefa (por exemplo, matemática) e vá **empilhando c
 
 *Na imagem, o exemplo do painel usa dados simulados, só para mostrar o desenho.* O anel central são as camadas da IA nova: a faixa azul é a base e as faixas de fora são os cristais. Cada fio sai das camadas de uma doadora e entra no lugar onde elas foram encaixadas. No centro aparece quanto de cada IA trabalha na IA nova. Embaixo, cada pedaço do texto gerado é colorido pelo cristal que o escreveu.
 
+**Tudo pelo painel** (`python -m mesclagem painel`, abre em http://127.0.0.1:7862):
+
+- **Nova mescla:** você escolhe a IA base e as tarefas, cada uma com a sua pasta de texto.
+- **Montar:** adiciona cristais à mão ou mede o mapa e aceita as sugestões com um clique. Também ajusta o treino: épocas, taxa de aprendizado, margem sobre o controle e piora tolerada.
+- **Treino:** cristaliza os cristais líquidos e mostra a curva ao vivo de cada passo, com o cristal e o controle lado a lado e o teste no fim de cada época. Mostra também as medidas sem e com o cristal e o veredito. Dá para **parar** a qualquer momento (o cristal continua líquido) ou **treinar de novo** um cristal turvo com outros ajustes.
+
+<p align="center"><img src="docs/img/mesclagem_treino.png" width="860" alt="Aba Treino do painel: curva ao vivo, medidas e veredito"></p>
+
+Ou pela linha de comando:
+
 ```
 python -m mesclagem nova mat --base Qwen/Qwen2.5-1.5B-Instruct \
     --tarefa matemática=textos/matematica --tarefa programação=textos/programacao
@@ -220,7 +230,7 @@ Os tradutores dos cristais começam daí e aprendem a parte curva no treino. No 
 
 **Selar em `.gguf`:** `python -m mesclagem selar mat` funciona quando todos os cristais cristalizados são do modo **sobrepor**, com o portão quase todo aberto (≥ 90%), e as IAs são da mesma família e do mesmo tamanho. Aí a pilha vira peças da fusão direta. Cristais do modo **adicionar** só rodam pelo Costureiro, porque um `.gguf` comum não tem caminho paralelo.
 
-**Cuidado:** a decisão de cristalizar usa bits por caractere, e no Costureiro perplexidade melhor nem sempre virou acerto melhor. Antes de confiar num cristal, confira na prova de verdade com o `avaliar.py`. O `teste_mesclagem.py` confere a conta e os ganchos com IAs minúsculas (35 conferências), mas nenhuma mescla com IAs de verdade foi medida ainda.
+**Cuidado:** a decisão de cristalizar usa bits por caractere, e no Costureiro perplexidade melhor nem sempre virou acerto melhor. Antes de confiar num cristal, confira na prova de verdade com o `avaliar.py`. O `teste_mesclagem.py` confere a conta, os ganchos e o treino pelo painel com IAs minúsculas (55 conferências), mas nenhuma mescla com IAs de verdade foi medida ainda.
 
 ---
 

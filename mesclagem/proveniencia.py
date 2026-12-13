@@ -9,7 +9,8 @@ from pathlib import Path
 
 from .pilha import Pilha
 
-CORES = ["#4fd8ff", "#ffb547", "#7dffb0", "#ff6f91", "#b28dff", "#ffe066", "#5ef1e8", "#ff9f6b"]
+# o âmbar fica reservado para avisos (cristal turvo); as doadoras usam as outras cores
+CORES = ["#4fd8ff", "#7dffb0", "#ff6f91", "#b28dff", "#5ef1e8", "#f6a6ff", "#a3e635", "#ff9f6b"]
 
 
 def _cfg(nome: str) -> dict:

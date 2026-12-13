@@ -109,7 +109,6 @@
   #legenda { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--texto2); margin-top: 8px; }
   #legenda i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
 
-  #andamento { font-size: 13px; color: var(--texto2); white-space: pre-wrap; max-height: 140px; overflow: auto; margin-top: 10px; }
 
   /* svg */
   .anel-base { fill: none; stroke: var(--holo-fraco); }
@@ -126,7 +125,57 @@
   @keyframes girar { to { transform: rotate(360deg); } }
   .seg { opacity: 0; animation: acender .35s ease-out forwards; }
   @keyframes acender { to { opacity: 1; } }
+  /* abas, formulários e treino */
+  nav.abas { display: flex; gap: 4px; border-bottom: 1px solid var(--linha); margin-bottom: 14px; }
+  nav.abas button {
+    background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px 12px 7px; cursor: pointer;
+    font: 500 15px var(--hud); color: var(--texto2); position: relative;
+  }
+  nav.abas button[aria-selected="true"] { color: var(--gelo); border-bottom-color: var(--holo); }
+  .pulso { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--verde); margin-left: 7px; vertical-align: 2px;
+           animation: piscar 1.2s ease-in-out infinite; }
+  @keyframes piscar { 50% { opacity: .25; } }
+  .campos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; margin: 0 0 18px; }
+  .campos h3, .campos .largo { grid-column: 1 / -1; }
+  .campos h3 { margin: 6px 0 0; }
+  .campos label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--texto2); }
+  .campos label.check { flex-direction: row; align-items: center; gap: 8px; color: var(--gelo); }
+  .campos input, .campos select, .campos textarea, .linha-tarefa input {
+    background: var(--fundo2); border: 1px solid var(--holo-fraco); border-radius: 3px; padding: 6px 9px; color: var(--gelo); width: 100%;
+  }
+  .campos textarea { resize: vertical; font: 13px/1.4 var(--corpo); }
+  .campos input:invalid:not(:placeholder-shown) { border-color: var(--ambar); }
+  .campos p { margin: 0; }
+  .erro { color: var(--ambar); font-size: 13px; min-height: 0; }
+  .erro:empty { display: none; }
+  .ok { color: var(--verde); font-size: 13px; }
+  .botoes { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .acao.fraca { border-color: var(--holo-fraco); background: none; }
+  .acao.perigo { border-color: var(--ambar); color: var(--ambar); background: none; }
+  .link { background: none; border: 0; color: var(--holo); cursor: pointer; padding: 0; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+  #voltar { color: var(--texto2); text-decoration: none; }
+  .sugestao { border-left: 2px solid var(--holo-fraco); padding: 4px 0 6px 10px; margin: 6px 0 10px; }
+  .sugestao p { margin: 0 0 4px; font-size: 14px; }
+  .ao-vivo .fase { font: 600 16px var(--hud); margin: 0; }
+  .barra.grossa { height: 8px; margin: 8px 0 12px; }
+  .legenda-g { display: flex; gap: 14px; font-size: 12px; color: var(--texto2); margin: 2px 0 10px; flex-wrap: wrap; }
+  .legenda-g i { display: inline-block; width: 12px; height: 3px; margin-right: 6px; vertical-align: 3px; }
+  .legenda-g i.tracejado { background: #c9dbe4; opacity: .75; }
+  .campos input[type=checkbox] { width: auto; accent-color: var(--holo); }
+  .legenda-g i.ponto { width: 8px; height: 8px; border-radius: 50%; border: 2px solid var(--gelo); vertical-align: 0; }
+  details { margin-top: 12px; font-size: 13px; }
+  details summary { cursor: pointer; color: var(--texto2); }
+  #log { white-space: pre-wrap; font-size: 12px; color: var(--texto2); max-height: 220px; overflow: auto; margin: 6px 0 0; font-family: var(--corpo); }
+  aside { max-height: calc(100vh - 90px); overflow: auto; position: sticky; top: 10px; }
+  dialog { background: var(--fundo2); color: var(--gelo); border: 1px solid var(--holo-fraco); border-radius: 4px; padding: 20px 22px; width: min(560px, 94vw); }
+  dialog::backdrop { background: rgba(2, 10, 16, .72); }
+  dialog h2 { font: 600 20px var(--hud); margin: 0; }
+  .rotulo-campo { font-size: 13px; color: var(--texto2); margin: 0 0 2px; }
+  .linha-tarefa { display: grid; grid-template-columns: 1fr 1.4fr auto; gap: 8px; margin: 0 0 8px; align-items: center; }
+  .grupo-cristal.treinando .fio { stroke-dasharray: 8 6; animation: correr .8s linear infinite; stroke-width: 3; }
+  @keyframes correr { to { stroke-dashoffset: -14; } }
   @media (prefers-reduced-motion: reduce) {
+    .pulso, .grupo-cristal.treinando .fio { animation: none; }
     .giro { animation: none; }
     .seg { animation: none; opacity: 1; }
   }
@@ -143,8 +192,25 @@
     <span id="simulado" class="selo-sim" hidden title="Os números deste exemplo são inventados para mostrar o painel.">exemplo com dados simulados</span>
     <div class="contador" id="contador"></div>
     <label>Mescla <select id="escolha" aria-label="Escolher mescla"></select></label>
+    <button class="acao" id="b-nova">Nova mescla</button>
   </div>
 </header>
+
+<dialog id="d-nova" aria-labelledby="t-nova">
+  <form id="f-nova" class="campos" method="dialog">
+    <h2 id="t-nova" class="largo">Nova mescla</h2>
+    <label class="largo">Nome<input name="nome" required pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,63}" placeholder="mat-codigo"></label>
+    <label class="largo">IA base (a que conversa e recebe os cristais)<input name="base" list="l-bases" required placeholder="Qwen/Qwen2.5-1.5B-Instruct"></label>
+    <div class="largo"><p class="rotulo-campo">Tarefas e os textos de cada uma</p>
+      <p class="dica">Cada tarefa precisa de uma pasta ou arquivo de texto (.txt, .md, .py, .pdf…). O treino e o veredito usam esses textos.</p>
+      <div id="tarefas-nova"></div>
+      <button type="button" class="link" id="mais-tarefa">Mais uma tarefa</button></div>
+    <p class="erro largo" role="alert"></p>
+    <p class="largo botoes"><button class="acao" value="criar">Criar mescla</button> <button class="acao fraca" value="cancelar" formnovalidate>Cancelar</button></p>
+  </form>
+</dialog>
+<datalist id="l-bases"></datalist>
+<datalist id="l-pastas"></datalist>
 
 <main>
   <svg id="palco" viewBox="0 0 1180 760" role="img" aria-labelledby="palco-desc">
@@ -161,7 +227,6 @@
     </form>
     <div id="fala"></div>
     <div id="legenda"></div>
-    <div id="andamento"></div>
   </section>
 </main>
 
@@ -169,7 +234,7 @@
 const NS = "http://www.w3.org/2000/svg";
 const CX = 640, CY = 380, R = 250;
 const $ = s => document.querySelector(s);
-let D = null, foco = null, eventoEstado = null;
+let D = null, foco = null;
 
 function el(tag, attrs = {}, pai) {
   const e = document.createElementNS(NS, tag);
@@ -266,7 +331,7 @@ function desenhar() {
   D.cristais.forEach((c, ordem) => {
     const p = pos[c.origem];
     if (!p || p.base) return;
-    const g = el("g", { class: `grupo-cristal ${c.estado}`, "data-id": c.id, tabindex: 0, role: "button",
+    const g = el("g", { class: `grupo-cristal ${c.estado}${emTreino(c.id) ? " treinando" : ""}`, "data-id": c.id, tabindex: 0, role: "button",
                         "aria-label": `${c.nome}, ${nomeEstado[c.estado]}` }, camada);
     const pa = 2 * Math.PI / p.n;
     el("path", { d: arco(p.x, p.y, p.r, a0 + c.de * pa + 0.02, a0 + (c.ate + 1) * pa - 0.02), stroke: c.cor,
@@ -306,24 +371,48 @@ function realcar(id) {
   svg.querySelectorAll(".grupo-cristal").forEach(g => g.classList.toggle("foco", g.dataset.id === id));
 }
 
-// ------------------------------------------------------------------ painel lateral
+// ------------------------------------------------------------------ painel lateral (abas)
+let aba = "composicao", OP = null, T = null, pontos = [], ultimoTreino = null;
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const num = v => String(v).replace(".", ",");
+
+async function api(rota, corpo) {
+  const r = await fetch("api/" + rota, corpo === undefined ? {} :
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+  const j = await r.json().catch(() => ({ erro: r.statusText }));
+  if (!r.ok) throw new Error(j.erro || r.statusText);
+  return j;
+}
+
 function lado() {
   const a = $("#lado");
+  const abas = [["composicao", "Composição"], ["montar", "Montar"], ["treino", "Treino"]];
+  const rodando = T && T.rodando && T.mescla === D.nome;
+  a.innerHTML = `<nav class="abas" role="tablist">${abas.map(([k, n]) =>
+      `<button role="tab" aria-selected="${aba === k}" data-aba="${k}">${n}${k === "treino" && rodando ? '<i class="pulso" aria-label="treinando"></i>' : ""}</button>`).join("")}</nav>
+    <div id="conteudo" role="tabpanel"></div>`;
+  a.querySelectorAll("nav.abas button").forEach(b => b.addEventListener("click", () => { aba = b.dataset.aba; if (aba !== "composicao") foco = null; realcar(foco); lado(); }));
+  const c = $("#conteudo");
+  if (aba === "montar") return montar(c);
+  if (aba === "treino") return treino(c);
+  composicao(c);
+}
+
+function composicao(a) {
   const c = D.cristais.find(x => x.id === foco);
   if (!c) {
-    const ordem = [...D.cristais];
     a.innerHTML = `
-      <h2>Composição</h2>
       <p class="dica">Parte de cada IA nos números que trabalham na IA nova (só os cristais cristalizados entram).</p>
       ${D.composicao.map(p => `
-        <div class="linha-comp"><span>${p.curto}</span><span>${pct(p.fracao)} · ${fmtN(p.parametros)}</span></div>
+        <div class="linha-comp"><span>${esc(p.curto)}</span><span>${pct(p.fracao)} · ${fmtN(p.parametros)}</span></div>
         <div class="barra"><i style="width:${(100 * p.fracao).toFixed(2)}%;background:${p.cor}"></i></div>`).join("")}
       <h3>Pilha de cristais, na ordem em que foram adicionados</h3>
-      ${ordem.length ? `<ol class="pilha">${ordem.map(x => `
+      ${D.cristais.length ? `<ol class="pilha">${D.cristais.map(x => `
         <li><button style="--cor:${x.estado === "turvo" ? "var(--ambar)" : x.cor}" data-id="${x.id}">
-          <span>${x.nome}</span><span class="estado ${x.estado}">${nomeEstado[x.estado]}</span></button></li>`).join("")}</ol>`
-        : `<p class="dica">Nenhum cristal ainda. Adicione um pela linha de comando:<br><code>python -m mesclagem cristal ${D.nome} --origem … --de … --ate … --na …</code></p>`}`;
+          <span>${esc(x.nome)}</span><span class="estado ${x.estado}">${emTreino(x.id) ? "treinando" : nomeEstado[x.estado]}</span></button></li>`).join("")}</ol>`
+        : `<p class="dica">Nenhum cristal ainda. ${D.simulado ? "" : `<button class="link" id="ir-montar">Adicionar o primeiro cristal</button>`}</p>`}`;
     a.querySelectorAll("ol.pilha button").forEach(b => b.addEventListener("click", () => selecionar(b.dataset.id)));
+    const ir = $("#ir-montar"); if (ir) ir.addEventListener("click", () => { aba = "montar"; lado(); });
     return;
   }
   const curva = c.curva || [];
@@ -334,33 +423,306 @@ function lado() {
     spark = `<h3>Bits por caractere no teste, por época</h3><svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" aria-hidden="true">
       <polyline points="${pts}" fill="none" stroke="${c.cor}" stroke-width="2"/></svg>`;
   }
+  const ocupado = T && T.rodando;
   a.innerHTML = `
-    <button class="voltar" id="voltar">Voltar à composição</button>
-    <h2 style="color:${c.estado === "turvo" ? "var(--ambar)" : c.cor}">${c.nome}</h2>
-    <p class="dica"><span class="estado ${c.estado}">${nomeEstado[c.estado]}</span> · ${c.modo === "sobrepor" ? `substitui as camadas ${c.na}–${c.fim_na_base} da base` : `soma por cima na camada ${c.na} da base`}</p>
+    <button class="link" id="voltar">Voltar à composição</button>
+    <h2 style="color:${c.estado === "turvo" ? "var(--ambar)" : c.cor}">${esc(c.nome)}</h2>
+    <p class="dica"><span class="estado ${c.estado}">${emTreino(c.id) ? "treinando" : nomeEstado[c.estado]}</span> · ${c.modo === "sobrepor" ? `substitui as camadas ${c.na}–${c.fim_na_base} da base` : `soma por cima na camada ${c.na} da base`}</p>
     <dl class="medidas">
-      <dt>Veio de</dt><dd>${curto(c.origem)}, camadas ${c.de}–${c.ate}</dd>
-      <dt>Tarefa</dt><dd>${c.tarefa || "—"}</dd>
-      <dt>Portão aberto</dt><dd>${pct(c.portao_tarefa)} na tarefa${Object.entries(c.portao || {}).filter(([t]) => t !== c.tarefa).map(([t, g]) => `, ${pct(g)} em ${t}`).join("")}</dd>
+      <dt>Veio de</dt><dd>${esc(curto(c.origem))}, camadas ${c.de}–${c.ate}</dd>
+      <dt>Tarefa</dt><dd>${esc(c.tarefa || "—")}</dd>
+      <dt>Portão aberto</dt><dd>${pct(c.portao_tarefa)} na tarefa${Object.entries(c.portao || {}).filter(([t]) => t !== c.tarefa).map(([t, g]) => `, ${pct(g)} em ${esc(t)}`).join("")}</dd>
       <dt>Sem o cristal</dt><dd>${fmtB(c.bpc_sem)}</dd>
       <dt>Com o cristal</dt><dd>${fmtB(c.bpc_com)}</dd>
       <dt>Controle</dt><dd>${fmtB(c.bpc_controle)}</dd>
       <dt>Números no bloco</dt><dd>${fmtN(c.parametros_bloco)}</dd>
       <dt>Treinados</dt><dd>${fmtN(c.parametros_treinados || 0)}</dd>
     </dl>
-    ${c.motivo ? `<p class="motivo ${c.estado}">${c.motivo}</p>` : `<p class="motivo">Ainda não foi treinado. Cristalizar treina só os tradutores e o portão dele e compara com um controle.</p>`}
+    ${c.motivo ? `<p class="motivo ${c.estado}">${esc(c.motivo)}</p>` : `<p class="motivo">Ainda não foi treinado. Cristalizar treina só os tradutores e o portão dele e compara com um controle.</p>`}
     ${spark}
-    ${c.estado === "liquido" ? `<p><button class="acao" id="cristalizar" ${D.simulado ? "disabled title='Exemplo simulado: crie uma mescla de verdade para treinar.'" : ""}>Cristalizar ${c.id}</button></p>` : ""}`;
+    ${D.simulado ? "" : `<p class="botoes">
+      ${c.estado === "liquido" ? `<button class="acao" id="b-cristalizar" ${ocupado ? "disabled" : ""}>Cristalizar ${c.id}</button>`
+        : `<button class="acao" id="b-denovo" ${ocupado ? "disabled" : ""}>Treinar de novo</button>`}
+      <button class="acao fraca" id="b-remover" ${emTreino(c.id) ? "disabled" : ""}>Remover</button></p>
+      <p class="erro" id="erro-cristal" role="alert"></p>`}`;
   $("#voltar").addEventListener("click", () => selecionar(null));
-  const bt = $("#cristalizar");
-  if (bt) bt.addEventListener("click", () => cristalizar(c.id));
+  const err = m => { $("#erro-cristal").textContent = m; };
+  const b1 = $("#b-cristalizar"), b2 = $("#b-denovo"), b3 = $("#b-remover");
+  if (b1) b1.addEventListener("click", () => comecarTreino([c.id]).catch(e => err(e.message)));
+  if (b2) b2.addEventListener("click", async () => {
+    try { await api("reabrir", { nome: D.nome, cristal: c.id }); await comecarTreino([c.id]); } catch (e) { err(e.message); }
+  });
+  if (b3) b3.addEventListener("click", async () => {
+    if (!confirm(`Remover ${c.id} (${c.nome}) e os tradutores treinados dele?`)) return;
+    try { await api("remover", { nome: D.nome, cristal: c.id }); foco = null; await carregar(D.nome); } catch (e) { err(e.message); }
+  });
+}
+
+// ------------------------------------------------------------------ aba Montar
+function opcoesModelos() { return (OP?.modelos || []).map(m => `<option value="${esc(m)}">`).join(""); }
+
+function montar(a) {
+  if (D.simulado) { a.innerHTML = `<p class="dica">O exemplo é simulado e não treina. Crie uma mescla nova pelo botão <b>Nova mescla</b>, lá em cima.</p>`; return; }
+  const nb = D.camadas.length, aj = D.ajustes || {};
+  const tarefas = D.tarefas.map(t => `<option>${esc(t)}</option>`).join("");
+  const sug = T && T.tipo === "mapa" && T.mescla === D.nome && T.resultado ? T.resultado : null;
+  a.innerHTML = `
+    <form id="f-cristal" class="campos">
+      <h3>Adicionar cristal</h3>
+      <label class="largo">IA doadora<input name="origem" list="l-modelos" required placeholder="Qwen/Qwen2.5-Math-1.5B-Instruct" value="${esc(montar.ultimo?.origem || "")}"></label>
+      <p class="dica largo" id="info-origem">A base tem ${nb} camadas (0 a ${nb - 1}).</p>
+      <label>Da camada<input name="de" type="number" min="0" required value="${montar.ultimo?.de ?? ""}"></label>
+      <label>Até a camada<input name="ate" type="number" min="0" required value="${montar.ultimo?.ate ?? ""}"></label>
+      <label>Entra na camada da base<input name="na" type="number" min="0" max="${nb - 1}" required value="${montar.ultimo?.na ?? ""}"></label>
+      <label>Modo<select name="modo"><option value="adicionar">adicionar por cima</option><option value="sobrepor">sobrepor camadas</option></select></label>
+      <label id="l-cobre" hidden>Camadas da base que ele troca<input name="cobre" type="number" min="1" placeholder="igual ao bloco"></label>
+      <label>Tarefa<select name="tarefa">${tarefas}</select></label>
+      <label class="largo">Nome (opcional)<input name="rotulo" placeholder="ex.: raciocínio do Math"></label>
+      <p class="dica largo" id="dica-modo">Adicionar soma um caminho com portão; começa desligado, então a IA nasce igual à base.</p>
+      <p class="largo"><button class="acao" type="submit">Adicionar cristal</button></p>
+      <p class="erro largo" role="alert"></p>
+    </form>
+    <datalist id="l-modelos">${opcoesModelos()}</datalist>
+
+    <form id="f-mapa" class="campos">
+      <h3>Achar cristais pelo mapa</h3>
+      <p class="dica largo">Desliga cada camada de cada IA e mede quanto ela piora em cada tarefa. Sugere, em cada doadora, o bloco que mais pesa na tarefa e menos nas outras.</p>
+      <label class="largo">IAs doadoras (uma por linha)<textarea name="doadoras" rows="3" placeholder="Qwen/Qwen2.5-Math-1.5B-Instruct&#10;Qwen/Qwen2.5-Coder-1.5B-Instruct">${esc(montar.doadoras || "")}</textarea></label>
+      <label>Trechos por tarefa<input name="trechos" type="number" min="2" max="200" value="10"></label>
+      <p class="largo"><button class="acao" type="submit" ${T && T.rodando ? "disabled" : ""}>Medir e sugerir</button></p>
+      <p class="erro largo" role="alert"></p>
+      <div class="largo" id="sugestoes">${sug ? Object.entries(sug).map(([t, lista]) => `
+        <h3>${esc(t)}</h3>${lista.map((s, i) => `<div class="sugestao">
+          <p><b>${esc(curto(s.origem))} ${s.de}–${s.ate}</b> → camada ${s.na}</p><p class="dica">${esc(s.motivo)}</p>
+          <button class="acao fraca" type="button" data-t="${esc(t)}" data-i="${i}" ${adicionadas.has(T.inicio + t + i) ? "disabled" : ""}>${adicionadas.has(T.inicio + t + i) ? "Adicionado" : "Adicionar este"}</button></div>`).join("") || '<p class="dica">Sem sugestão.</p>'}`).join("")
+        : (T && T.tipo === "mapa" && T.rodando ? `<p class="dica">Medindo… ${esc(T.texto)}</p>` : "")}</div>
+    </form>
+
+    <form id="f-ajustes" class="campos">
+      <h3>Ajustes do treino</h3>
+      <label>Épocas<input name="epocas" type="number" min="1" max="50" value="${aj.epocas}"></label>
+      <label>Taxa de aprendizado<input name="lr" type="number" step="any" min="0.000001" value="${aj.lr}"></label>
+      <label>Palavras por trecho<input name="max_tok" type="number" min="16" value="${aj.max_tok}"></label>
+      <label>Trechos de treino<input name="max_trechos" type="number" min="4" value="${aj.max_trechos}"></label>
+      <label>Rede do tradutor<input name="oculto" type="number" min="8" value="${aj.oculto}"></label>
+      <label>Multa por usar o cristal<input name="esparsidade" type="number" step="any" min="0" value="${aj.esparsidade}"></label>
+      <label>Ganho mínimo sobre o controle<input name="margem" type="number" step="any" min="0" value="${aj.margem}"></label>
+      <label>Piora tolerada nas outras tarefas<input name="tolerancia" type="number" step="any" min="0" value="${aj.tolerancia}"></label>
+      <p class="dica largo">Ganho e piora em bits por caractere. Os ajustes valem para os próximos treinos.</p>
+      <p class="largo"><button class="acao" type="submit">Salvar ajustes</button> <span class="ok" role="status"></span></p>
+      <p class="erro largo" role="alert"></p>
+    </form>`;
+
+  const fc = $("#f-cristal");
+  const modo = fc.modo, cobre = $("#l-cobre");
+  const trocaModo = () => {
+    cobre.hidden = modo.value !== "sobrepor";
+    $("#dica-modo").textContent = modo.value === "sobrepor"
+      ? "Sobrepor troca camadas da base pelas da doadora; o portão começa quase fechado e só abre se o bloco for melhor."
+      : "Adicionar soma um caminho com portão; começa desligado, então a IA nasce igual à base.";
+  };
+  if (montar.ultimo?.modo) modo.value = montar.ultimo.modo;
+  modo.addEventListener("change", trocaModo); trocaModo();
+  fc.origem.addEventListener("change", async () => {
+    const m = fc.origem.value.trim(); if (!m) return;
+    $("#info-origem").textContent = "lendo a configuração…";
+    try { const i = await api("info?modelo=" + encodeURIComponent(m));
+      $("#info-origem").textContent = `${curto(m)} tem ${i.camadas} camadas (0 a ${i.camadas - 1}), vetor de ${i.dimensao}. A base tem ${nb} camadas.`;
+      fc.de.max = fc.ate.max = i.camadas - 1;
+    } catch (e) { $("#info-origem").textContent = e.message; }
+  });
+  fc.addEventListener("submit", async e => {
+    e.preventDefault();
+    const d = Object.fromEntries(new FormData(fc)); montar.ultimo = d;
+    try { const r = await api("cristal", { nome: D.nome, ...d }); montar.ultimo = null; foco = r.cristal; aba = "composicao"; await carregar(D.nome); }
+    catch (err) { fc.querySelector(".erro").textContent = err.message; }
+  });
+
+  const fm = $("#f-mapa");
+  fm.addEventListener("submit", async e => {
+    e.preventDefault();
+    montar.doadoras = fm.doadoras.value;
+    try { await api("mapa", { nome: D.nome, doadoras: fm.doadoras.value.split("\n"), trechos: fm.trechos.value }); acompanhar(); }
+    catch (err) { fm.querySelector(".erro").textContent = err.message; }
+  });
+  fm.querySelectorAll("#sugestoes button").forEach(b => b.addEventListener("click", async () => {
+    const s = sug[b.dataset.t][+b.dataset.i];
+    try { await api("cristal", { nome: D.nome, ...s }); adicionadas.add(T.inicio + b.dataset.t + b.dataset.i); await carregar(D.nome, true); }
+    catch (err) { fm.querySelector(".erro").textContent = err.message; }
+  }));
+
+  const fa = $("#f-ajustes");
+  fa.addEventListener("submit", async e => {
+    e.preventDefault();
+    try { const r = await api("ajustes", { nome: D.nome, ...Object.fromEntries(new FormData(fa)) }); D.ajustes = r.ajustes;
+      fa.querySelector(".ok").textContent = "Ajustes salvos"; fa.querySelector(".erro").textContent = ""; }
+    catch (err) { fa.querySelector(".erro").textContent = err.message; }
+  });
+}
+
+// ------------------------------------------------------------------ aba Treino
+const emTreino = id => T && T.rodando && T.tipo === "cristalizar" && T.mescla === D?.nome && T.cristal === id;
+
+function treino(a) {
+  if (D.simulado) { a.innerHTML = `<p class="dica">O exemplo é simulado e não treina. Crie uma mescla nova pelo botão <b>Nova mescla</b>, lá em cima.</p>`; return; }
+  const liquidos = D.cristais.filter(c => c.estado === "liquido");
+  const meu = T && T.tipo === "cristalizar" && T.mescla === D.nome;
+  const rodando = T && T.rodando;
+  const outro = rodando && T.mescla !== D.nome;
+  // durante o treino: o cristal da vez; depois: o último treinado (para a curva e as medidas continuarem na tela)
+  const idVez = meu ? (T.cristal || (pontos.length ? pontos[pontos.length - 1].cristal : (T.resultado || []).slice(-1)[0]?.cristal)) : null;
+  const cristal = idVez ? D.cristais.find(c => c.id === idVez) : null;
+  const med = idVez ? (T.medidas[idVez] || {}) : {};
+  const tarefa = cristal?.tarefa;
+  const segs = meu ? Math.round(T.segundos) : 0;
+  a.innerHTML = `
+    <div class="campos">
+      <p class="largo">${rodando && meu ? "Treinando. Dá para trocar de aba e mexer no painel; o treino continua." :
+        liquidos.length ? `${liquidos.length === 1 ? "1 cristal líquido esperando" : `${liquidos.length} cristais líquidos esperando`} treino: ${liquidos.map(c => esc(c.id)).join(", ")}.`
+        : "Nenhum cristal líquido. Adicione um na aba Montar ou use “Treinar de novo” num cristal turvo."}</p>
+      <label class="check largo"><input type="checkbox" id="c-controle" checked> Comparar com um controle (recomendado; leva o dobro do tempo)</label>
+      <p class="largo botoes">
+        <button class="acao" id="b-todos" ${!liquidos.length || rodando ? "disabled" : ""}>Cristalizar ${liquidos.length > 1 ? `os ${liquidos.length} líquidos` : "o líquido"}</button>
+        <button class="acao perigo" id="b-parar" ${rodando ? "" : "disabled"}>${T && T.parando && rodando ? "Parando…" : "Parar"}</button></p>
+      <p class="erro largo" role="alert" id="erro-treino">${outro ? `A mescla “${esc(T.mescla)}” está ${T.tipo === "mapa" ? "medindo o mapa" : "treinando"}; espere ou pare.` : esc(meu && T.erro ? "Erro: " + T.erro : "")}</p>
+    </div>
+    ${meu ? `
+      <div class="ao-vivo">
+        <p class="fase">${esc(cristal ? `${cristal.id} · ${cristal.nome}` : (T.texto || ""))}</p>
+        <p class="dica">${esc(T.rodando ? T.texto : (T.erro ? "parou com erro" : T.texto === "parado" ? "parado" : "terminou"))}${T.fila.length ? ` · depois: ${T.fila.join(", ")}` : ""} · ${Math.floor(segs / 60)} min ${segs % 60} s</p>
+        <div class="barra grossa"><i style="width:${(100 * T.progresso).toFixed(1)}%;background:var(--holo)"></i></div>
+        <svg id="grafico" viewBox="0 0 330 170" width="100%" role="img" aria-label="Bits por caractere a cada passo do treino"></svg>
+        <p class="legenda-g"><span><i style="background:${cristal?.cor || "var(--holo)"}"></i>cristal</span><span><i class="tracejado"></i>controle</span><span><i class="ponto"></i>teste no fim da época</span></p>
+        ${tarefa && (med.sem || med.com || med.controle) ? `<dl class="medidas">
+          <dt>Sem o cristal</dt><dd>${fmtB(med.sem?.bpc[tarefa])}</dd>
+          <dt>Com o cristal</dt><dd>${fmtB(med.com?.bpc[tarefa])}${med.com?.portao ? ` · portão ${pct(med.com.portao[tarefa])}` : ""}</dd>
+          <dt>Controle</dt><dd>${fmtB(med.controle?.bpc[tarefa])}</dd></dl>` : ""}
+        ${(T.resultado || []).length ? `<h3>Resultado</h3>${T.resultado.map(v => `<p class="motivo ${v.estado}"><b>${esc(v.cristal)}: ${nomeEstado[v.estado]}.</b> ${esc(v.motivo)}</p>`).join("")}` : ""}
+        <details id="registro" ${registroAberto ? "open" : ""}><summary>Registro</summary><pre id="log">${esc(T.log.join("\n"))}</pre></details>
+      </div>` : ""}`;
+  $("#b-todos").addEventListener("click", () => comecarTreino(liquidos.map(c => c.id)).catch(e => { $("#erro-treino").textContent = e.message; }));
+  $("#b-parar").addEventListener("click", async () => { await api("parar", {}); $("#b-parar").textContent = "Parando…"; });
+  const reg = $("#registro");
+  if (reg) { reg.addEventListener("toggle", () => { registroAberto = reg.open; }); const lg = $("#log"); lg.scrollTop = lg.scrollHeight; }
+  if (meu) grafico(cristal);
+}
+
+function grafico(cristal) {
+  const svg = $("#grafico"); if (!svg) return;
+  const pts = pontos.filter(p => !cristal || p.cristal === cristal.id);
+  const ep = (T.epocas || []).filter(p => !cristal || p.cristal === cristal.id);
+  svg.innerHTML = "";
+  const W = 330, H = 170, m = { e: 34, d: 6, t: 8, b: 20 };
+  if (!pts.length) {
+    el("text", { x: W / 2, y: H / 2, class: "rotulo2", "text-anchor": "middle" }, svg).textContent = T.rodando ? "esperando o primeiro passo…" : "sem passos";
+    return;
+  }
+  // média móvel para a curva ficar legível
+  const series = {};
+  pts.forEach(p => (series[p.serie] = series[p.serie] || []).push(p));
+  const suave = lista => lista.map((p, i) => { const j = lista.slice(Math.max(0, i - 19), i + 1); return { x: p.passo, y: j.reduce((s, q) => s + q.bits, 0) / j.length }; });
+  const ss = Object.fromEntries(Object.entries(series).map(([k, v]) => [k, suave(v)]));
+  const todos = Object.values(ss).flat().concat(ep.map(e => ({ x: 0, y: e.teste })));
+  const xmax = Math.max(...Object.values(series).map(v => v[v.length - 1].passo), 2);
+  let ymin = Math.min(...todos.map(p => p.y)), ymax = Math.max(...todos.map(p => p.y));
+  if (ymax - ymin < 1e-6) { ymax += .05; ymin -= .05; }
+  const X = x => m.e + (x - 1) / (xmax - 1) * (W - m.e - m.d), Y = y => m.t + (ymax - y) / (ymax - ymin) * (H - m.t - m.b);
+  for (let i = 0; i <= 3; i++) {
+    const v = ymin + (ymax - ymin) * i / 3, y = Y(v);
+    el("line", { x1: m.e, x2: W - m.d, y1: y, y2: y, stroke: "#0f3346" }, svg);
+    el("text", { x: m.e - 4, y: y + 3, class: "num", "text-anchor": "end" }, svg).textContent = num(v.toFixed(2));
+  }
+  el("text", { x: W - m.d, y: H - 4, class: "num", "text-anchor": "end" }, svg).textContent = `passo ${xmax}`;
+  const cores = { cristal: cristal?.cor || "#6fe8ff", controle: "#c9dbe4" };
+  // controle por baixo (cinza claro), cristal por cima
+  for (const k of Object.keys(ss).sort((x, y) => (x === "controle" ? -1 : 1) - (y === "controle" ? -1 : 1)))
+    el("polyline", { points: ss[k].map(p => `${X(p.x).toFixed(1)},${Y(p.y).toFixed(1)}`).join(" "), fill: "none", stroke: cores[k] || "#e8f6ff",
+                     "stroke-width": k === "controle" ? 1.6 : 2.2, "stroke-opacity": k === "controle" ? .75 : 1 }, svg);
+  // teste no fim de cada época: no passo em que a época acabou
+  ep.forEach(e => {
+    const lista = series[e.serie] || []; const por = Math.ceil(lista.length / Math.max(1, ep.filter(q => q.serie === e.serie).length));
+    const x = lista[Math.min(lista.length - 1, e.epoca * por - 1)]?.passo || xmax;
+    el("circle", { cx: X(x), cy: Y(e.teste), r: 3.5, fill: "#04121c", stroke: cores[e.serie] || "#e8f6ff", "stroke-width": 2 }, svg)
+      .appendChild(Object.assign(document.createElementNS(NS, "title"), { textContent: `${e.serie}, época ${e.epoca}: teste ${fmtB(e.teste)}` }));
+  });
 }
 
 function selecionar(id) {
   foco = id;
+  if (id) aba = "composicao";
   realcar(id);
   lado();
 }
+
+async function comecarTreino(ids) {
+  await api("cristalizar", { nome: D.nome, cristais: ids, controle: $("#c-controle") ? $("#c-controle").checked : true });
+  aba = "treino"; foco = null;
+  await acompanhar();
+}
+
+let vigia = null, registroAberto = false;
+const adicionadas = new Set();
+async function acompanhar() {
+  clearTimeout(vigia);
+  let j;
+  try { j = await api("tarefa?desde=" + pontos.length); } catch (e) { vigia = setTimeout(acompanhar, 3000); return; }
+  if (!T || j.inicio !== T.inicio) {
+    if (pontos.length) j = await api("tarefa?desde=0");
+    pontos = j.pontos || [];
+  } else pontos = pontos.concat(j.pontos || []);
+  const terminou = T && T.rodando && !j.rodando && T.inicio === j.inicio;
+  T = j;
+  if (terminou) await carregar(D.nome, true);
+  else if (D && !D.simulado) {
+    // re-desenha só o que não tem formulário aberto (a aba Montar perderia o que está sendo digitado)
+    if (aba === "treino") lado();
+    else {
+      const b = document.querySelector('nav.abas button[data-aba="treino"]');
+      if (b) b.innerHTML = "Treino" + (T.rodando && T.mescla === D.nome ? '<i class="pulso" aria-label="treinando"></i>' : "");
+      const sg = $("#sugestoes");
+      if (sg && T.tipo === "mapa" && T.rodando) sg.innerHTML = `<p class="dica">Medindo… ${esc(T.texto)}</p><div class="barra grossa"><i style="width:${(100 * T.progresso).toFixed(1)}%;background:var(--holo)"></i></div>`;
+    }
+    marcarTreinando();
+  }
+  if (j.rodando) vigia = setTimeout(acompanhar, 1000);
+}
+
+function marcarTreinando() {
+  document.querySelectorAll(".grupo-cristal").forEach(g => g.classList.toggle("treinando", emTreino(g.dataset.id)));
+}
+
+// ------------------------------------------------------------------ nova mescla
+function linhaTarefa(nome = "", pasta = "") {
+  const d = document.createElement("div"); d.className = "linha-tarefa";
+  d.innerHTML = `<input aria-label="Nome da tarefa" placeholder="tarefa (ex.: matemática)" value="${esc(nome)}">
+    <input aria-label="Pasta ou arquivo de texto" list="l-pastas" placeholder="textos/matematica" value="${esc(pasta)}">
+    <button type="button" class="link" aria-label="Tirar esta tarefa">tirar</button>`;
+  d.querySelector("button").addEventListener("click", () => d.remove());
+  $("#tarefas-nova").appendChild(d);
+}
+$("#b-nova").addEventListener("click", () => {
+  const f = $("#f-nova"); f.reset(); f.querySelector(".erro").textContent = "";
+  $("#tarefas-nova").innerHTML = "";
+  const ps = OP?.pastas_texto || [];
+  const acha = k => ps.find(p => p.toLowerCase().includes(k)) || "";
+  linhaTarefa("matemática", acha("mat")); linhaTarefa("programação", acha("prog"));
+  $("#d-nova").showModal();
+});
+$("#mais-tarefa").addEventListener("click", () => linhaTarefa());
+$("#f-nova").addEventListener("submit", async e => {
+  e.preventDefault();
+  if (e.submitter && e.submitter.value === "cancelar") { $("#d-nova").close(); return; }
+  const f = e.target;
+  const tarefas = [...document.querySelectorAll("#tarefas-nova .linha-tarefa")].map(l => { const [n, p] = l.querySelectorAll("input"); return { nome: n.value, pasta: p.value }; });
+  try {
+    f.querySelector("button[value=criar]").disabled = true;
+    const r = await api("nova", { nome: f.nome.value.trim(), base: f.base.value.trim(), tarefas });
+    $("#d-nova").close();
+    await listarMesclas(r.nome);
+    aba = "montar"; lado();
+  } catch (err) { f.querySelector(".erro").textContent = err.message; }
+  finally { f.querySelector("button[value=criar]").disabled = false; }
+});
 
 // ------------------------------------------------------------------ conversa
 function legenda() {
@@ -401,43 +763,44 @@ $("#form").addEventListener("submit", async e => {
   } finally { $("#gerar").disabled = false; }
 });
 
-async function cristalizar(id) {
-  const r = await fetch("api/cristalizar", { method: "POST", headers: { "Content-Type": "application/json" },
-                                             body: JSON.stringify({ nome: D.nome, cristal: id }) });
-  const j = await r.json();
-  if (!r.ok) { $("#andamento").textContent = j.erro; return; }
-  acompanhar();
-}
-async function acompanhar() {
-  const r = await fetch("api/tarefa"); const j = await r.json();
-  $("#andamento").textContent = j.log ? j.log.slice(-12).join("\n") : "";
-  if (j.rodando) setTimeout(acompanhar, 2000);
-  else if (j.log && j.log.length) carregar(D.nome);
-}
-
 // ------------------------------------------------------------------ dados
-async function carregar(nome) {
+async function carregar(nome, manterAba) {
   const r = await fetch("api/mescla?nome=" + encodeURIComponent(nome));
-  D = await r.json();
-  if (!r.ok) { $("#lado").textContent = D.erro; return; }
+  const novo = await r.json();
+  if (!r.ok) { $("#lado").textContent = novo.erro; return; }
+  const trocou = !D || D.nome !== novo.nome;
+  D = novo;
+  if (trocou && !manterAba) aba = "composicao";
   $("#simulado").hidden = !D.simulado;
+  $("#escolha").value = D.nome;
   const n = s => D.cristais.filter(c => c.estado === s).length;
   $("#contador").innerHTML = `<span><b>${D.camadas.length}</b> camadas</span><span><b>${n("cristalizado")}</b> cristalizados</span><span><b>${n("turvo")}</b> turvos</span><span><b>${n("liquido")}</b> líquidos</span>`;
   $("#subtitulo").textContent = `de onde veio cada peça · tarefas: ${D.tarefas.join(", ") || "nenhuma"}`;
   if (foco && !D.cristais.some(c => c.id === foco)) foco = null;
-  desenhar(); lado(); legenda();
+  desenhar(); lado(); legenda(); marcarTreinando();
   if (D.simulado && D.traco.length) { $("#prompt").value = D.traco_prompt || ""; mostrarFala(D.traco); }
+  else if (trocou) { $("#fala").textContent = ""; $("#prompt").value = ""; }
+}
+async function listarMesclas(escolher) {
+  const lista = await api("mesclas");
+  const s = $("#escolha");
+  s.innerHTML = lista.map(m => `<option value="${esc(m.nome)}">${esc(m.nome)}${m.simulado ? " (exemplo)" : ""}</option>`).join("");
+  if (escolher) s.value = escolher;
+  if (s.value) await carregar(s.value);
 }
 (async () => {
-  const r = await fetch("api/mesclas"); const lista = await r.json();
-  const s = $("#escolha");
-  s.innerHTML = lista.map(m => `<option value="${m.nome}">${m.nome}${m.simulado ? " (exemplo)" : ""}</option>`).join("");
-  s.addEventListener("change", () => { foco = null; carregar(s.value); });
+  OP = await api("opcoes").catch(() => ({ modelos: [], pastas_texto: [] }));
+  $("#l-pastas").innerHTML = (OP.pastas_texto || []).map(p => `<option value="${esc(p)}">`).join("");
+  $("#l-bases").innerHTML = opcoesModelos();
+  $("#escolha").addEventListener("change", () => { foco = null; carregar($("#escolha").value); });
   const pedido = new URLSearchParams(location.search).get("mescla");
-  if (pedido) s.value = pedido;
-  if (s.value) carregar(s.value);
-  fetch("api/tarefa").then(r => r.json()).then(j => { if (j.rodando) acompanhar(); });
+  T = await api("tarefa").catch(() => null);
+  await listarMesclas(pedido || (T && T.mescla) || null);
+  pontos = (T && T.pontos) || [];
+  if (T && T.rodando && T.mescla === D?.nome) { aba = T.tipo === "mapa" ? "montar" : "treino"; lado(); }
+  if (T && T.rodando) acompanhar();
 })();
 </script>
+
 </body>
 </html>
