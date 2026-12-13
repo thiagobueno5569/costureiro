@@ -110,6 +110,27 @@ $$g_k = \sigma(\text{gate}_k(x)),\qquad x \leftarrow x + \sum_k g_k \cdot T^{\te
 
 ---
 
+## 💎 Blending (Mesclagem): crystallization layers
+
+Pick a base model and a task, then **stack crystals**: blocks of layers from other models that are better at that task. Each crystal enters through a change of basis, gets trained, freezes (crystallizes), and only then does the next one go on. A panel shows where every piece of the new model came from.
+
+<p align="center"><img src="docs/img/mesclagem_painel.png" width="860" alt="Blending panel: ring with the new model's layers and wires linking each crystal to its donor model"></p>
+
+*The panel example uses simulated data, only to show the layout.*
+
+```
+python -m mesclagem nova mat --base Qwen/Qwen2.5-1.5B-Instruct --tarefa matemática=texts/math --tarefa programação=texts/code
+python -m mesclagem mapa mat --doadora Qwen/Qwen2.5-Math-1.5B-Instruct --adicionar
+python -m mesclagem cristalizar mat
+python -m mesclagem painel            # http://127.0.0.1:7862
+```
+
+- **Two modes:** *adicionar* adds a gated parallel path at one base layer (starts identical to the base); *sobrepor* replaces a range of base layers, blended by a gate that starts almost closed.
+- **States:** *líquido* (not trained), *cristalizado* (beat a **control**, the same crystal with the block taken from the base itself, without hurting the other tasks), *turvo* (the gain came from the trained bridge, not the other model; kept out of the stack).
+- **Universal translator:** every model gets one entry into a shared space, built with generalized Procrustes over character-aligned anchors, so tokenizers don't matter. $W_{A\to B} = E_A E_B^\top s_B/s_A$ with no paired training, and new models join later without refitting.
+- **Sealing to `.gguf`:** only when every crystallized piece is a *sobrepor* with its gate ≥ 90%, and all models share family, size and tokenizer (it reuses the direct fusion).
+- **Caveat:** the crystallize decision uses bits per character, which did not always track task accuracy here. Check with `avaliar.py`. `teste_mesclagem.py` verifies the math and hooks on tiny models; no real-model blend has been measured yet.
+
 ## 📐 How it works (the math)
 
 **1. Token grid.** The sequence follows the tokenizer of the **last** model, since that model picks the next token. For each grid token $j$, the first model contributes its last token $i$ that ends no later than $j$:
