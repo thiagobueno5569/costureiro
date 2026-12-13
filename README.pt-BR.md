@@ -171,6 +171,59 @@ $$g_k = \sigma(\text{portão}_k(x)),\qquad x \leftarrow x + \sum_k g_k \cdot T^{
 
 ---
 
+## 💎 Mesclagem: camadas de cristalização
+
+Escolha uma IA base e uma tarefa (por exemplo, matemática) e vá **empilhando cristais**: blocos de camadas de outras IAs que são melhores nessa tarefa. Cada cristal entra por mudança de base, é treinado, congela (cristaliza) e só então vem o próximo. Um painel mostra de onde veio cada peça da IA nova.
+
+<p align="center"><img src="docs/img/mesclagem_painel.png" width="860" alt="Painel da Mesclagem: anel com as camadas da IA nova e fios ligando cada cristal à IA de onde ele veio"></p>
+
+*Na imagem, o exemplo do painel usa dados simulados, só para mostrar o desenho.* O anel central são as camadas da IA nova: a faixa azul é a base e as faixas de fora são os cristais. Cada fio sai das camadas de uma doadora e entra no lugar onde elas foram encaixadas. No centro aparece quanto de cada IA trabalha na IA nova. Embaixo, cada pedaço do texto gerado é colorido pelo cristal que o escreveu.
+
+```
+python -m mesclagem nova mat --base Qwen/Qwen2.5-1.5B-Instruct \
+    --tarefa matemática=textos/matematica --tarefa programação=textos/programacao
+python -m mesclagem mapa mat --doadora Qwen/Qwen2.5-Math-1.5B-Instruct --doadora Qwen/Qwen2.5-Coder-1.5B-Instruct --adicionar
+python -m mesclagem cristalizar mat          # treina cada cristal líquido e decide se ele entra
+python -m mesclagem painel                   # http://127.0.0.1:7862
+```
+
+**Dois jeitos de encaixar um cristal**
+
+| modo | o que faz | começa como |
+|---|---|---|
+| **adicionar** | na camada `na` da base: $h \leftarrow h + g(h)\cdot T_{volta}\big(\text{bloco}(T_{ida}(h))\big)$ | igual à base (volta zerada) |
+| **sobrepor** | troca as camadas `na..na+c−1`: $\text{saída} = (1-g)\cdot\text{base} + g\cdot T_{volta}(\text{bloco}(T_{ida}(h)))$ | quase a base (portão em 5%) |
+
+O bloco da doadora roda sobre as **mesmas posições** da base, então IAs com tokenizers e tamanhos diferentes funcionam. Só os tradutores e o portão de cada cristal são treinados.
+
+**Os três estados de um cristal**
+
+- **líquido:** acabou de entrar na pilha e ainda não foi treinado.
+- **cristalizado:** foi treinado, congelou e ganhou do **controle**. O controle é o mesmo cristal, no mesmo lugar e treinado pelo mesmo tempo, mas com o bloco vindo da própria base. Além disso, o cristal não pode piorar as outras tarefas além da tolerância.
+- **turvo:** foi treinado, mas o ganho vinha do tradutor treinado, não da outra IA. Ele fica guardado, fora da pilha.
+
+O controle existe por causa da orquestra: lá, o Coder + Coder ganhou quase o mesmo que o Coder + Math. Sem o controle, um ajuste fino barato parece "habilidade de outra IA".
+
+**Tradutor universal (espaço comum)**
+
+```
+python -m mesclagem espaco --modelo Qwen/Qwen2.5-1.5B-Instruct --modelo Qwen/Qwen2.5-Math-1.5B-Instruct \
+    --modelo HuggingFaceTB/SmolLM2-1.7B-Instruct --texto textos/ --k 512
+python -m mesclagem espaco --adicionar Qwen/Qwen2.5-Coder-1.5B-Instruct      # IA nova entra depois, sem refazer nada
+```
+
+Em vez de um tradutor por **par** de IAs, cada IA ganha uma entrada para um espaço comum. Todas leem os mesmos textos e são comparadas pelos **caracteres** (fim de cada palavra), então o tokenizer não atrapalha. O consenso sai de um Procrustes generalizado, uma profundidade por vez. Para ir de A para B sem nunca ter visto as duas juntas:
+
+$$W_{A\to B} = E_A\,E_B^\top\,\frac{s_B}{s_A}$$
+
+Os tradutores dos cristais começam daí e aprendem a parte curva no treino. No teste, uma IA que entrou **depois** no atlas foi traduzida a partir de outra com $R^2 = 0{,}92$ em texto novo. O que faltou para 1 é a parte que não cabe nas $k$ dimensões do espaço comum.
+
+**Selar em `.gguf`:** `python -m mesclagem selar mat` funciona quando todos os cristais cristalizados são do modo **sobrepor**, com o portão quase todo aberto (≥ 90%), e as IAs são da mesma família e do mesmo tamanho. Aí a pilha vira peças da fusão direta. Cristais do modo **adicionar** só rodam pelo Costureiro, porque um `.gguf` comum não tem caminho paralelo.
+
+**Cuidado:** a decisão de cristalizar usa bits por caractere, e no Costureiro perplexidade melhor nem sempre virou acerto melhor. Antes de confiar num cristal, confira na prova de verdade com o `avaliar.py`. O `teste_mesclagem.py` confere a conta e os ganchos com IAs minúsculas (35 conferências), mas nenhuma mescla com IAs de verdade foi medida ainda.
+
+---
+
 ## 📐 A matemática
 
 **1. Grade de tokens.** A sequência segue o tokenizer da **última** IA, que é a que escolhe a próxima palavra. Para cada token $j$ dessa grade, a primeira IA contribui com o último token $i$ que termina antes dele:
@@ -214,7 +267,8 @@ $$\text{imp}(\ell, a) = \text{BPC}_a(\text{sem } \ell) - \text{BPC}_a(\text{mode
 - [x] Exportar para `.gguf` (LM Studio, Ollama, llama.cpp): fusão exata ou destilação
 - [ ] Modo cérebro com as IAs de verdade: base Qwen2.5-0.5B + especialistas Coder e Math
 - [ ] Medir em problemas de outro estilo (não GSM8K), para separar adaptação de raciocínio
-- [ ] **Espaço comum:** um codificador e um decodificador por IA, para que qualquer par converse sem treinar um tradutor por par
+- [x] **Espaço comum:** uma entrada por IA para que qualquer par converse sem treinar um tradutor por par (Mesclagem; parte linear)
+- [ ] Medir a Mesclagem com IAs de verdade (Qwen2.5-1.5B + cristais do Math e do Coder) no HumanEval e no GSM8K
 - [ ] Transplantar especialistas de um MoE para outro através do tradutor (ligação com o [fatiador](https://github.com/thiagobueno5569/fatiador))
 
 ## 📚 Trabalhos relacionados

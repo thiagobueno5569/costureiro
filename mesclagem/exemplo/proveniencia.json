@@ -1,0 +1,660 @@
+{
+ "nome": "exemplo",
+ "base": "Qwen/Qwen2.5-1.5B-Instruct",
+ "tarefas": [
+  "matemática",
+  "programação",
+  "conversa"
+ ],
+ "simulado": true,
+ "origens": [
+  {
+   "nome": "Qwen/Qwen2.5-1.5B-Instruct",
+   "curto": "Qwen2.5-1.5B-Instruct",
+   "camadas": 28,
+   "dimensao": 1536,
+   "cor": "#4fd8ff",
+   "papel": "base"
+  },
+  {
+   "nome": "Qwen/Qwen2.5-Math-1.5B-Instruct",
+   "curto": "Qwen2.5-Math-1.5B-Instruct",
+   "camadas": 28,
+   "dimensao": 1536,
+   "cor": "#ffb547",
+   "papel": "doadora"
+  },
+  {
+   "nome": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+   "curto": "Qwen2.5-Coder-1.5B-Instruct",
+   "camadas": 28,
+   "dimensao": 1536,
+   "cor": "#7dffb0",
+   "papel": "doadora"
+  },
+  {
+   "nome": "HuggingFaceTB/SmolLM2-1.7B-Instruct",
+   "curto": "SmolLM2-1.7B-Instruct",
+   "camadas": 24,
+   "dimensao": 2048,
+   "cor": "#ff6f91",
+   "papel": "doadora"
+  }
+ ],
+ "cristais": [
+  {
+   "id": "c1",
+   "nome": "raciocínio do Math",
+   "origem": "Qwen/Qwen2.5-Math-1.5B-Instruct",
+   "cor": "#ffb547",
+   "de": 11,
+   "ate": 16,
+   "na": 11,
+   "fim_na_base": 16,
+   "modo": "sobrepor",
+   "cobre": 6,
+   "tarefa": "matemática",
+   "estado": "cristalizado",
+   "portao": {
+    "matemática": 0.94,
+    "programação": 0.06,
+    "conversa": 0.06
+   },
+   "portao_tarefa": 0.94,
+   "bpc_sem": 0.714,
+   "bpc_com": 0.662,
+   "bpc_controle": 0.701,
+   "ganho": 0.051999999999999935,
+   "ganho_controle": 0.013000000000000012,
+   "motivo": "ganhou 0,052 bits/caractere em matemática, 0,039 a mais que o controle (exemplo simulado)",
+   "curva": [
+    {
+     "epoca": 1,
+     "treino": 0.72,
+     "teste": 0.69
+    },
+    {
+     "epoca": 2,
+     "treino": 0.7010000000000001,
+     "teste": 0.671
+    },
+    {
+     "epoca": 3,
+     "treino": 0.6920000000000001,
+     "teste": 0.662
+    }
+   ],
+   "parametros_bloco": 280756224,
+   "parametros_treinados": 6300000,
+   "quando": "2026-12-13 14:40"
+  },
+  {
+   "id": "c2",
+   "nome": "código do Coder",
+   "origem": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+   "cor": "#7dffb0",
+   "de": 8,
+   "ate": 13,
+   "na": 9,
+   "fim_na_base": 9,
+   "modo": "adicionar",
+   "cobre": 0,
+   "tarefa": "programação",
+   "estado": "cristalizado",
+   "portao": {
+    "matemática": 0.06,
+    "programação": 0.58,
+    "conversa": 0.06
+   },
+   "portao_tarefa": 0.58,
+   "bpc_sem": 0.642,
+   "bpc_com": 0.611,
+   "bpc_controle": 0.628,
+   "ganho": 0.031000000000000028,
+   "ganho_controle": 0.014000000000000012,
+   "motivo": "ganhou 0,031 bits/caractere em programação, 0,017 a mais que o controle (exemplo simulado)",
+   "curva": [
+    {
+     "epoca": 1,
+     "treino": 0.66,
+     "teste": 0.63
+    },
+    {
+     "epoca": 2,
+     "treino": 0.647,
+     "teste": 0.617
+    },
+    {
+     "epoca": 3,
+     "treino": 0.641,
+     "teste": 0.611
+    }
+   ],
+   "parametros_bloco": 280756224,
+   "parametros_treinados": 5100000,
+   "quando": "2026-12-13 14:40"
+  },
+  {
+   "id": "c3",
+   "nome": "estilo do SmolLM",
+   "origem": "HuggingFaceTB/SmolLM2-1.7B-Instruct",
+   "cor": "#ff6f91",
+   "de": 9,
+   "ate": 13,
+   "na": 14,
+   "fim_na_base": 14,
+   "modo": "adicionar",
+   "cobre": 0,
+   "tarefa": "conversa",
+   "estado": "turvo",
+   "portao": {
+    "matemática": 0.06,
+    "programação": 0.06,
+    "conversa": 0.41
+   },
+   "portao_tarefa": 0.41,
+   "bpc_sem": 0.881,
+   "bpc_com": 0.866,
+   "bpc_controle": 0.864,
+   "ganho": 0.015000000000000013,
+   "ganho_controle": 0.017000000000000015,
+   "motivo": "ganho em conversa (0,015) não passou do controle (0,017): o ganho vinha do tradutor treinado, não da outra IA (exemplo simulado)",
+   "curva": [
+    {
+     "epoca": 1,
+     "treino": 0.904,
+     "teste": 0.874
+    },
+    {
+     "epoca": 2,
+     "treino": 0.898,
+     "teste": 0.868
+    },
+    {
+     "epoca": 3,
+     "treino": 0.896,
+     "teste": 0.866
+    }
+   ],
+   "parametros_bloco": 335544320,
+   "parametros_treinados": 7900000,
+   "quando": "2026-12-13 14:40"
+  },
+  {
+   "id": "c4",
+   "nome": "contas finais do Math",
+   "origem": "Qwen/Qwen2.5-Math-1.5B-Instruct",
+   "cor": "#ffb547",
+   "de": 20,
+   "ate": 23,
+   "na": 21,
+   "fim_na_base": 21,
+   "modo": "adicionar",
+   "cobre": 0,
+   "tarefa": "matemática",
+   "estado": "liquido",
+   "portao": {},
+   "portao_tarefa": null,
+   "bpc_sem": null,
+   "bpc_com": null,
+   "bpc_controle": null,
+   "ganho": null,
+   "ganho_controle": null,
+   "motivo": "",
+   "curva": [],
+   "parametros_bloco": 187170816,
+   "parametros_treinados": 0,
+   "quando": "2026-12-13 15:10"
+  }
+ ],
+ "camadas": [
+  {
+   "indice": 0,
+   "fontes": [
+    {
+     "fonte": "base",
+     "peso": 1.0,
+     "tipo": "base"
+    }
+   ]
+  },
+  {
+   "indice": 1,
+   "fontes": [
+    {
+     "fonte": "base",
+     "peso": 1.0,
+     "tipo": "base"
+    }
+   ]
+  },
+  {
+   "indice": 2,
+   "fontes": [
+    {
+     "fonte": "base",
+     "peso": 1.0,
+     "tipo": "base"
+    }
+   ]
+  },
+  {
+   "indice": 3,
+   "fontes": [
+    {
+     "fonte": "base",
+     "peso": 1.0,
+     "tipo": "base"
+    }
+   ]
+  },
+  {
+   "indice": 4,
+   "fontes": [
+    {
+     "fonte": "base",
+     "peso": 1.0,
+     "tipo": "base"
+    }
+   ]
+  },
+  {
+   "indice": 5,
+   "fontes": [
+    {
+     "fonte": "base",
+     "peso": 1.0,
+     "tipo": "base"
+    }
+   ]
+  },
+  {
+   "indice": 6,
+   "fontes": [
+    {
+     "fonte": "base",
+     "peso": 1.0,
+     "tipo": "base"
+    }
+   ]
+  },
+  {
+   "indice": 7,
+   "fontes": [
+    {
+     "fonte": "base",
+     "peso": 1.0,
+     "tipo": "base"
+    }
+   ]
+  },
+  {
+   "indice": 8,
+   "fontes": [
+    {
+     "fonte": "base",
+     "peso": 1.0,
+     "tipo": "base"
+    }
+   ]
+  },
+  {
+   "indice": 9,
+   "fontes": [
+    {
+     "fonte": "base",
+     "peso": 1.0,
+     "tipo": "base"
+    },
+    {
+     "fonte": "c2",
+     "peso": 0.58,
+     "tipo": "adicionar"
+    }
+   ]
+  },
+  {
+   "indice": 10,
+   "fontes": [
+    {
+     "fonte": "base",
+     "peso": 1.0,
+     "tipo": "base"
+    }
+   ]
+  },
+  {
+   "indice": 11,
+   "fontes": [
+    {
+     "fonte": "base",
+     "peso": 0.06000000000000005,
+     "tipo": "base"
+    },
+    {
+     "fonte": "c1",
+     "peso": 0.94,
+     "tipo": "sobrepor"
+    }
+   ]
+  },
+  {
+   "indice": 12,
+   "fontes": [
+    {
+     "fonte": "base",
+     "peso": 0.06000000000000005,
+     "tipo": "base"
+    },
+    {
+     "fonte": "c1",
+     "peso": 0.94,
+     "tipo": "sobrepor"
+    }
+   ]
+  },
+  {
+   "indice": 13,
+   "fontes": [
+    {
+     "fonte": "base",
+     "peso": 0.06000000000000005,
+     "tipo": "base"
+    },
+    {
+     "fonte": "c1",
+     "peso": 0.94,
+     "tipo": "sobrepor"
+    }
+   ]
+  },
+  {
+   "indice": 14,
+   "fontes": [
+    {
+     "fonte": "base",
+     "peso": 0.06000000000000005,
+     "tipo": "base"
+    },
+    {
+     "fonte": "c1",
+     "peso": 0.94,
+     "tipo": "sobrepor"
+    }
+   ]
+  },
+  {
+   "indice": 15,
+   "fontes": [
+    {
+     "fonte": "base",
+     "peso": 0.06000000000000005,
+     "tipo": "base"
+    },
+    {
+     "fonte": "c1",
+     "peso": 0.94,
+     "tipo": "sobrepor"
+    }
+   ]
+  },
+  {
+   "indice": 16,
+   "fontes": [
+    {
+     "fonte": "base",
+     "peso": 0.06000000000000005,
+     "tipo": "base"
+    },
+    {
+     "fonte": "c1",
+     "peso": 0.94,
+     "tipo": "sobrepor"
+    }
+   ]
+  },
+  {
+   "indice": 17,
+   "fontes": [
+    {
+     "fonte": "base",
+     "peso": 1.0,
+     "tipo": "base"
+    }
+   ]
+  },
+  {
+   "indice": 18,
+   "fontes": [
+    {
+     "fonte": "base",
+     "peso": 1.0,
+     "tipo": "base"
+    }
+   ]
+  },
+  {
+   "indice": 19,
+   "fontes": [
+    {
+     "fonte": "base",
+     "peso": 1.0,
+     "tipo": "base"
+    }
+   ]
+  },
+  {
+   "indice": 20,
+   "fontes": [
+    {
+     "fonte": "base",
+     "peso": 1.0,
+     "tipo": "base"
+    }
+   ]
+  },
+  {
+   "indice": 21,
+   "fontes": [
+    {
+     "fonte": "base",
+     "peso": 1.0,
+     "tipo": "base"
+    }
+   ]
+  },
+  {
+   "indice": 22,
+   "fontes": [
+    {
+     "fonte": "base",
+     "peso": 1.0,
+     "tipo": "base"
+    }
+   ]
+  },
+  {
+   "indice": 23,
+   "fontes": [
+    {
+     "fonte": "base",
+     "peso": 1.0,
+     "tipo": "base"
+    }
+   ]
+  },
+  {
+   "indice": 24,
+   "fontes": [
+    {
+     "fonte": "base",
+     "peso": 1.0,
+     "tipo": "base"
+    }
+   ]
+  },
+  {
+   "indice": 25,
+   "fontes": [
+    {
+     "fonte": "base",
+     "peso": 1.0,
+     "tipo": "base"
+    }
+   ]
+  },
+  {
+   "indice": 26,
+   "fontes": [
+    {
+     "fonte": "base",
+     "peso": 1.0,
+     "tipo": "base"
+    }
+   ]
+  },
+  {
+   "indice": 27,
+   "fontes": [
+    {
+     "fonte": "base",
+     "peso": 1.0,
+     "tipo": "base"
+    }
+   ]
+  }
+ ],
+ "composicao": [
+  {
+   "origem": "Qwen/Qwen2.5-1.5B-Instruct",
+   "curto": "Qwen2.5-1.5B-Instruct",
+   "cor": "#4fd8ff",
+   "parametros": 1046284861,
+   "fracao": 0.6461750246152367
+  },
+  {
+   "origem": "Qwen/Qwen2.5-Math-1.5B-Instruct",
+   "curto": "Qwen2.5-Math-1.5B-Instruct",
+   "cor": "#ffb547",
+   "parametros": 280756224,
+   "fracao": 0.1733922249249489
+  },
+  {
+   "origem": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+   "curto": "Qwen2.5-Coder-1.5B-Instruct",
+   "cor": "#7dffb0",
+   "parametros": 280756224,
+   "fracao": 0.1733922249249489
+  },
+  {
+   "origem": "tradutores",
+   "curto": "tradutores treinados",
+   "cor": "#e8f6ff",
+   "parametros": 11400000,
+   "fracao": 0.007040525534865498
+  }
+ ],
+ "parametros_total": 1619197309,
+ "traco": [
+  {
+   "texto": "A derivada é ",
+   "portoes": {
+    "c1": 0.04,
+    "c2": 0.05
+   }
+  },
+  {
+   "texto": "f'(x) = ",
+   "portoes": {
+    "c1": 0.7,
+    "c2": 0.05
+   }
+  },
+  {
+   "texto": "3x²",
+   "portoes": {
+    "c1": 0.96,
+    "c2": 0.05
+   }
+  },
+  {
+   "texto": " + 2",
+   "portoes": {
+    "c1": 0.92,
+    "c2": 0.05
+   }
+  },
+  {
+   "texto": ".",
+   "portoes": {
+    "c1": 0.04,
+    "c2": 0.05
+   }
+  },
+  {
+   "texto": " Pela regra da potência, ",
+   "portoes": {
+    "c1": 0.81,
+    "c2": 0.05
+   }
+  },
+  {
+   "texto": "x³ vira 3x²",
+   "portoes": {
+    "c1": 0.95,
+    "c2": 0.05
+   }
+  },
+  {
+   "texto": " e 2x vira 2.\n\n",
+   "portoes": {
+    "c1": 0.74,
+    "c2": 0.05
+   }
+  },
+  {
+   "texto": "```python\n",
+   "portoes": {
+    "c1": 0.04,
+    "c2": 0.88
+   }
+  },
+  {
+   "texto": "def derivada(x):\n",
+   "portoes": {
+    "c1": 0.04,
+    "c2": 0.93
+   }
+  },
+  {
+   "texto": "    return ",
+   "portoes": {
+    "c1": 0.04,
+    "c2": 0.9
+   }
+  },
+  {
+   "texto": "3 * x ** 2",
+   "portoes": {
+    "c1": 0.71,
+    "c2": 0.62
+   }
+  },
+  {
+   "texto": " + 2\n",
+   "portoes": {
+    "c1": 0.04,
+    "c2": 0.86
+   }
+  },
+  {
+   "texto": "```",
+   "portoes": {
+    "c1": 0.04,
+    "c2": 0.8
+   }
+  }
+ ],
+ "criado": "2026-12-13 15:00",
+ "traco_prompt": "Derive f(x) = x³ + 2x e escreva uma função em Python que calcule f'(x)."
+}
